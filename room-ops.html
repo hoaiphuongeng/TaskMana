@@ -1167,10 +1167,10 @@
 
     <!-- ==================== APPLICATION SCRIPT ==================== -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
         import {
             getFirestore, initializeFirestore, enableNetwork, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch, getDocs, getDocsFromServer, getDoc
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyAx8NA4jVmFXz95hnelGazLbLU0316Igp4",
@@ -1206,17 +1206,37 @@
         }
 
         let db = null;
-        try {
-            const app = initializeApp(firebaseConfig);
+        let firebaseAppInstanceCount = 0;
+
+        function createFirestoreClient(appName = null) {
+            const app = appName ? initializeApp(firebaseConfig, appName) : initializeApp(firebaseConfig);
             try {
-                db = initializeFirestore(app, {
+                return initializeFirestore(app, {
                     experimentalAutoDetectLongPolling: true,
                     useFetchStreams: false,
                     ignoreUndefinedProperties: true
                 });
             } catch (initErr) {
-                db = getFirestore(app);
+                return getFirestore(app);
             }
+        }
+
+        function isFatalFirestoreAssertionError(err) {
+            const msg = String(err?.message || err || '');
+            return msg.includes('INTERNAL ASSERTION FAILED') || msg.includes('ID: b815') || msg.includes('ID: ca9') || msg.includes('Unexpected state');
+        }
+
+        function formatCleanSyncError(err) {
+            const raw = String(err?.message || err || 'Lỗi kết nối máy chủ');
+            if (isFatalFirestoreAssertionError(raw)) {
+                return 'Phiên Firestore bị lỗi nội bộ, đang tự khởi tạo lại kết nối...';
+            }
+            const firstLine = raw.split('\n')[0].trim();
+            return firstLine.length > 120 ? (firstLine.slice(0, 117) + '...') : firstLine;
+        }
+
+        try {
+            db = createFirestoreClient();
         } catch (err) {
             console.warn("Firebase init fallback:", err);
         }
@@ -7125,10 +7145,13 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 console.error('syncRoomOpsFromServer error:', err);
                 lastFirestoreError = err?.message || String(err);
                 consecutiveSyncErrors++;
+                if (isFatalFirestoreAssertionError(err)) {
+                    recoverFromFatalFirestoreAssertion();
+                }
                 if (showNotify || consecutiveSyncErrors >= 2 || !hasCompletedInitialSync) {
                     updateSyncIndicator('error', 'Mất đồng bộ • Bấm thử lại');
                     updateAdminDashboard();
-                    if (showNotify) showToast('Lỗi đồng bộ Firestore: ' + lastFirestoreError, 'error');
+                    if (showNotify) showToast('Lỗi đồng bộ Firestore: ' + formatCleanSyncError(err), 'error');
                 } else {
                     // Lỗi thoáng qua lần đầu: tự thử lại sau 3.5 giây mà chưa nhấp nháy đỏ gây hoang mang
                     updateSyncIndicator('syncing', 'Đang kết nối lại...');
@@ -7204,7 +7227,11 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                         }
                     }, (err) => {
                         console.warn('projects sync error:', err?.message || err);
-                        lastFirestoreError = err?.message || String(err);
+                        lastFirestoreError = formatCleanSyncError(err);
+                        if (isFatalFirestoreAssertionError(err)) {
+                            recoverFromFatalFirestoreAssertion();
+                            return;
+                        }
                         scheduleRealtimeReconnect('projects');
                     });
 
@@ -7216,7 +7243,11 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                         }
                     }, (err) => {
                         console.warn('tasks sync error:', err?.message || err);
-                        lastFirestoreError = err?.message || String(err);
+                        lastFirestoreError = formatCleanSyncError(err);
+                        if (isFatalFirestoreAssertionError(err)) {
+                            recoverFromFatalFirestoreAssertion();
+                            return;
+                        }
                         scheduleRealtimeReconnect('tasks');
                     });
 
@@ -7241,15 +7272,49 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 }
             };
 
-            // Khi forceReset: chờ 150ms sau khi gỡ listener cũ để tránh lỗi Target ID already exists trong Firebase SDK
+            // Khi forceReset: chờ 350ms sau khi gỡ listener cũ để tránh lỗi Target ID / TargetState trong Firebase SDK
             if (forceReset && firestoreUnsubscribers.length > 0) {
                 firestoreUnsubscribers.forEach(unsub => { try { unsub(); } catch (_) {} });
                 firestoreUnsubscribers = [];
-                setTimeout(setupListeners, 150);
+                setTimeout(setupListeners, 350);
             } else {
                 setupListeners();
             }
         }
+
+        let fatalRecoveryInFlight = false;
+        function recoverFromFatalFirestoreAssertion() {
+            if (fatalRecoveryInFlight) return;
+            fatalRecoveryInFlight = true;
+            realtimeHealthy = false;
+            try {
+                firestoreUnsubscribers.forEach(unsub => { try { unsub(); } catch (_) {} });
+                firestoreUnsubscribers = [];
+            } catch (_) {}
+            updateSyncIndicator('syncing', 'Đang khởi tạo lại kết nối Cloud...');
+            try {
+                firebaseAppInstanceCount++;
+                db = createFirestoreClient(`roomops_recover_${Date.now()}_${firebaseAppInstanceCount}`);
+            } catch (recErr) {
+                console.warn('Recreate Firestore client notice:', recErr);
+            }
+            setTimeout(() => {
+                fatalRecoveryInFlight = false;
+                if (navigator.onLine) {
+                    syncRoomOpsFromServer(false, { silent: false }).finally(() => {
+                        initFirestoreRealtimeSync(true);
+                    });
+                }
+            }, 600);
+        }
+
+        window.addEventListener('unhandledrejection', (event) => {
+            if (isFatalFirestoreAssertionError(event?.reason)) {
+                event.preventDefault();
+                console.warn('Bắt được lỗi nội bộ Firestore SDK, tự động phục hồi:', event.reason);
+                recoverFromFatalFirestoreAssertion();
+            }
+        });
 
         function handleRoomOpsResumeSync() {
             if (!navigator.onLine) {
@@ -7313,11 +7378,16 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
 
         function showToast(message, type = 'success') {
             const container = document.getElementById('toastContainer');
+            if (!container) return;
+            const rawMsg = String(message ?? '');
+            const cleanMsg = isFatalFirestoreAssertionError(rawMsg)
+                ? 'Kết nối Firestore gặp lỗi tạm thời — hệ thống đang tự khôi phục...'
+                : (rawMsg.length > 180 ? rawMsg.slice(0, 177) + '...' : rawMsg);
             const toast = document.createElement('div');
-            toast.className = 'bg-gray-900/95 text-white px-4 py-3 rounded-2xl shadow-ios-lg text-xs font-semibold flex items-center gap-2 transition-all duration-300';
-            toast.innerHTML = `<span>${type === 'error' ? '⚠️' : '✅'}</span><span>${message}</span>`;
+            toast.className = 'bg-gray-900/95 text-white px-4 py-3 rounded-2xl shadow-ios-lg text-xs font-semibold flex items-center gap-2 transition-all duration-300 max-w-sm break-words';
+            toast.innerHTML = `<span>${type === 'error' ? '⚠️' : '✅'}</span><span>${escapeListHTML(cleanMsg)}</span>`;
             container.appendChild(toast);
-            setTimeout(() => toast.remove(), 2600);
+            setTimeout(() => toast.remove(), 3200);
         }
 
 
