@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taskmana-ios-cache-v4';
+const CACHE_NAME = 'taskmana-ios-cache-v5';
 const urlsToCache = [
   './',
   './index.html',
