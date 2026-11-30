@@ -971,43 +971,76 @@
                             <span id="header-site-name">Furama</span>
                         </button>
                     </div>
-                    <div class="flex items-center space-x-2 sm:space-x-3">
-                        <!-- Nút Kính lúp trong suốt tìm kiếm task nhanh (Admin Quick Search) -->
-                        <button type="button" onclick="handleContextualSearch()" id="btn-admin-task-search" class="admin-only hidden px-2.5 py-1.5 rounded-xl border border-white/50 dark:border-white/10 bg-white/20 hover:bg-white/40 dark:bg-slate-800/20 dark:hover:bg-slate-700/40 backdrop-blur-md text-slate-800 dark:text-slate-100 text-xs font-bold transition-all shadow-2xs flex items-center space-x-1.5 active:scale-95 cursor-pointer" title="Tìm task công việc nhanh (Admin) [Phím tắt: Ctrl + K]">
-                            <i class="fa-solid fa-magnifying-glass text-indigo-600 dark:text-indigo-400 text-xs"></i>
-                            <span class="hidden lg:inline text-[11px] font-bold">Tìm Task</span>
-                            <kbd class="hidden xl:inline-block px-1.5 py-0.2 bg-black/10 dark:bg-white/10 rounded text-[9px] font-mono text-slate-500 dark:text-slate-400">⌘K</kbd>
+                    <div class="relative flex items-center flex-shrink-0" id="topbar-settings-wrapper">
+                        <button type="button" id="btn-topbar-settings" onclick="toggleTopbarSettingsMenu()" aria-haspopup="true" aria-expanded="false" title="Cài đặt & Tiện ích" class="relative px-3 py-2 rounded-2xl border border-slate-300/80 dark:border-slate-700 bg-white/90 dark:bg-slate-800/90 hover:bg-white dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold transition-all shadow-xs flex items-center space-x-1.5 active:scale-95 cursor-pointer">
+                            <i class="fa-solid fa-gear text-indigo-600 dark:text-indigo-400 text-sm"></i>
+                            <span class="hidden sm:inline text-xs font-bold">Cài đặt</span>
+                            <span id="topbar-push-dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900"></span>
                         </button>
 
-                        <!-- Nút Bật / Kiểm tra Thông báo Đẩy (iOS / Android / Web Push) -->
-                        <button type="button" id="btn-enable-push-header" onclick="handleEnablePushButtonClick(this)" title="Bật thông báo đẩy trên thiết bị này" class="px-2.5 py-1.5 rounded-xl border border-amber-300/90 bg-amber-50/90 hover:bg-amber-100 text-amber-800 text-xs font-bold transition-all shadow-2xs flex items-center space-x-1.5 active:scale-95 cursor-pointer">
-                            <i id="push-header-icon" class="fa-solid fa-bell text-amber-600 text-[11px]"></i>
-                            <span id="push-header-text" class="text-[11px] font-extrabold">Bật TB</span>
-                        </button>
+                        <!-- Dropdown Gom Tất Cả Chức Năng Top Bar (Dùng chung cho tất cả User) -->
+                        <div id="topbar-settings-menu" class="hidden absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/90 dark:border-slate-700/90 shadow-2xl p-2 space-y-1 z-50">
+                            <div class="px-3 py-2 border-b border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-2">
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Tiện ích & Cài đặt</span>
+                                <span id="current-time-display" class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 tabular-nums"></span>
+                            </div>
 
-                        <!-- Nút Lựa chọn Chế độ Sáng / Tối (Dark / Light Mode) -->
-                        <button type="button" id="btn-toggle-theme" onclick="toggleThemeMode()" title="Chuyển chế độ Giao diện Sáng / Tối" class="px-2.5 py-1.5 rounded-xl border border-slate-300/80 bg-white/80 hover:bg-white text-slate-700 text-xs font-bold transition-all shadow-2xs flex items-center space-x-1.5 active:scale-95 cursor-pointer">
-                            <i id="theme-toggle-icon" class="fa-solid fa-moon text-indigo-600 text-[11px] transition-transform duration-300"></i>
-                            <span class="hidden md:inline text-[11px] text-slate-600 font-medium">Giao diện:</span>
-                            <span id="theme-toggle-text" class="text-[11px] font-extrabold text-indigo-700">Tối</span>
-                        </button>
+                            <!-- Tìm kiếm nhanh (Admin) -->
+                            <button type="button" onclick="toggleTopbarSettingsMenu(false); handleContextualSearch();" id="btn-admin-task-search" class="admin-only hidden w-full px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-between transition-all cursor-pointer" title="Tìm task công việc nhanh (Admin) [Phím tắt: Ctrl + K]">
+                                <span class="flex items-center space-x-2.5">
+                                    <i class="fa-solid fa-magnifying-glass text-indigo-600 dark:text-indigo-400 w-4 text-center"></i>
+                                    <span class="topbar-search-label">Tìm Task</span>
+                                </span>
+                                <kbd class="px-1.5 py-0.5 bg-slate-200/80 dark:bg-slate-700 rounded text-[9px] font-mono text-slate-600 dark:text-slate-300">⌘K</kbd>
+                            </button>
 
-                        <!-- Nút Bật / Tắt Auto-hide Thanh Menu -->
-                        <button type="button" id="btn-toggle-autohide" onclick="toggleMenubarAutohide()" title="Tự động ẩn thanh Menu khi cuộn trang" class="px-2.5 py-1.5 rounded-xl border border-slate-300/80 bg-white/80 hover:bg-white text-slate-700 text-xs font-bold transition-all shadow-2xs flex items-center space-x-1.5 active:scale-95 cursor-pointer">
-                            <i id="autohide-status-icon" class="fa-solid fa-arrows-up-down text-indigo-600 text-[11px]"></i>
-                            <span class="hidden md:inline text-[11px] text-slate-600 font-medium">Auto-hide:</span>
-                            <span id="autohide-status-text" class="text-[11px] font-extrabold text-indigo-700">Bật</span>
-                        </button>
+                            <!-- Thông báo đẩy -->
+                            <button type="button" id="btn-enable-push-header" onclick="handleEnablePushButtonClick(this)" title="Bật thông báo đẩy trên thiết bị này" class="w-full px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-between transition-all cursor-pointer">
+                                <span class="flex items-center space-x-2.5">
+                                    <i id="push-header-icon" class="fa-solid fa-bell text-amber-600 w-4 text-center"></i>
+                                    <span>Thông báo đẩy</span>
+                                </span>
+                                <span id="push-header-text" class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-amber-100 text-amber-800">Bật TB</span>
+                            </button>
 
-                        <button onclick="exportDataExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-2xl shadow-sm transition-all active:scale-95 flex items-center space-x-1.5">
-                            <i class="fa-solid fa-file-excel"></i>
-                            <span class="hidden sm:inline">Xuất CSV</span>
-                        </button>
-                        <button type="button" id="btn-staff-logout-header" onclick="handleLogout()" title="Đăng xuất" class="staff-only hidden p-2 rounded-xl border border-rose-300/80 bg-rose-50/90 hover:bg-rose-100 text-rose-600 text-xs font-bold transition-all shadow-2xs active:scale-95 cursor-pointer">
-                            <i class="fa-solid fa-power-off text-xs"></i>
-                        </button>
-                        <div class="h-4 w-px bg-slate-300 hidden md:block"></div>
-                        <span id="current-time-display" class="text-xs font-bold text-slate-700 hidden md:inline"></span>
+                            <!-- Chế độ Sáng / Tối -->
+                            <button type="button" id="btn-toggle-theme" onclick="toggleThemeMode()" title="Chuyển chế độ Giao diện Sáng / Tối" class="w-full px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-between transition-all cursor-pointer">
+                                <span class="flex items-center space-x-2.5">
+                                    <i id="theme-toggle-icon" class="fa-solid fa-moon text-indigo-600 w-4 text-center transition-transform duration-300"></i>
+                                    <span>Giao diện</span>
+                                </span>
+                                <span id="theme-toggle-text" class="text-[11px] font-extrabold text-indigo-700">Tối</span>
+                            </button>
+
+                            <!-- Auto-hide thanh trên -->
+                            <button type="button" id="btn-toggle-autohide" onclick="toggleMenubarAutohide()" title="Tự động ẩn thanh Menu khi cuộn trang" class="w-full px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-between transition-all cursor-pointer">
+                                <span class="flex items-center space-x-2.5">
+                                    <i id="autohide-status-icon" class="fa-solid fa-arrows-up-down text-indigo-600 w-4 text-center"></i>
+                                    <span>Auto-hide thanh trên</span>
+                                </span>
+                                <span id="autohide-status-text" class="text-[11px] font-extrabold text-indigo-700">Bật</span>
+                            </button>
+
+                            <!-- Xuất CSV -->
+                            <button type="button" onclick="toggleTopbarSettingsMenu(false); exportDataExcel();" class="w-full px-3 py-2 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center space-x-2.5 transition-all cursor-pointer">
+                                <i class="fa-solid fa-file-excel w-4 text-center"></i>
+                                <span>Xuất dữ liệu CSV</span>
+                            </button>
+
+                            <!-- Cài đặt tài khoản -->
+                            <button type="button" onclick="toggleTopbarSettingsMenu(false); switchTab('profile-settings');" class="w-full px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center space-x-2.5 transition-all cursor-pointer">
+                                <i class="fa-solid fa-user-gear text-sky-600 dark:text-sky-400 w-4 text-center"></i>
+                                <span>Hồ sơ & Tài khoản</span>
+                            </button>
+
+                            <div class="my-1 border-t border-slate-200/80 dark:border-slate-700/80"></div>
+
+                            <!-- Đăng xuất -->
+                            <button type="button" id="btn-staff-logout-header" onclick="toggleTopbarSettingsMenu(false); handleLogout();" title="Đăng xuất" class="w-full px-3 py-2 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400 text-xs font-extrabold flex items-center space-x-2.5 transition-all cursor-pointer">
+                                <i class="fa-solid fa-power-off w-4 text-center"></i>
+                                <span>Đăng xuất</span>
+                            </button>
+                        </div>
                     </div>
                 </header>
 
@@ -3243,34 +3276,38 @@ let highlightedStaff = {};
             const currentDeviceToken = currentUser && currentUser.fcmTokens && currentUser.fcmTokens[deviceId] && currentUser.fcmTokens[deviceId].token;
             const hasToken = Boolean(isValidFcmToken(tmCurrentFcmToken) || isValidFcmToken(currentDeviceToken) || (currentUser && isValidFcmToken(currentUser.fcmToken)));
 
+            const pushDot = document.getElementById('topbar-push-dot');
             if (perm === 'granted' && hasToken) {
-                if (headerBtn) {
-                    headerBtn.className = 'px-2.5 py-1.5 rounded-xl border border-emerald-300/90 bg-emerald-50/90 hover:bg-emerald-100 text-emerald-800 text-xs font-bold transition-all shadow-2xs flex items-center space-x-1.5 active:scale-95 cursor-pointer';
+                if (headerIcon) headerIcon.className = 'fa-solid fa-bell text-emerald-600 w-4 text-center';
+                if (headerText) {
+                    headerText.innerText = 'Đã bật';
+                    headerText.className = 'px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-emerald-100 text-emerald-800';
                 }
-                if (headerIcon) headerIcon.className = 'fa-solid fa-bell text-emerald-600 text-[11px]';
-                if (headerText) headerText.innerText = 'Đã bật TB';
+                if (pushDot) pushDot.classList.add('hidden');
                 if (profileStatus) {
                     profileStatus.innerText = 'Đã kích hoạt nhận thông báo đẩy trên thiết bị này.';
                     profileStatus.className = 'text-[11px] font-bold text-emerald-700 mt-1';
                 }
                 if (profileBtnText) profileBtnText.innerText = 'Làm mới kết nối TB';
             } else if (perm === 'denied') {
-                if (headerBtn) {
-                    headerBtn.className = 'px-2.5 py-1.5 rounded-xl border border-rose-300/90 bg-rose-50/90 hover:bg-rose-100 text-rose-800 text-xs font-bold transition-all shadow-2xs flex items-center space-x-1.5 active:scale-95 cursor-pointer';
+                if (headerIcon) headerIcon.className = 'fa-solid fa-bell-slash text-rose-600 w-4 text-center';
+                if (headerText) {
+                    headerText.innerText = 'Bị chặn';
+                    headerText.className = 'px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-rose-100 text-rose-800';
                 }
-                if (headerIcon) headerIcon.className = 'fa-solid fa-bell-slash text-rose-600 text-[11px]';
-                if (headerText) headerText.innerText = 'TB bị chặn';
+                if (pushDot) pushDot.classList.remove('hidden');
                 if (profileStatus) {
                     profileStatus.innerText = 'Quyền thông báo đang bị chặn trong cài đặt trình duyệt/iPhone. Vui lòng vào Cài đặt -> Thông báo để bật lại.';
                     profileStatus.className = 'text-[11px] font-bold text-rose-700 mt-1';
                 }
                 if (profileBtnText) profileBtnText.innerText = 'Kiểm tra lại quyền TB';
             } else {
-                if (headerBtn) {
-                    headerBtn.className = 'px-2.5 py-1.5 rounded-xl border border-amber-300/90 bg-amber-50/90 hover:bg-amber-100 text-amber-800 text-xs font-bold transition-all shadow-2xs flex items-center space-x-1.5 active:scale-95 cursor-pointer';
+                if (headerIcon) headerIcon.className = 'fa-solid fa-bell text-amber-600 w-4 text-center';
+                if (headerText) {
+                    headerText.innerText = 'Bật TB';
+                    headerText.className = 'px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-amber-100 text-amber-800';
                 }
-                if (headerIcon) headerIcon.className = 'fa-solid fa-bell text-amber-600 text-[11px]';
-                if (headerText) headerText.innerText = 'Bật TB';
+                if (pushDot) pushDot.classList.remove('hidden');
                 if (profileStatus) {
                     profileStatus.innerText = (ios && !standalone)
                         ? 'Trên iPhone: Hãy Thêm vào Màn hình chính trước, mở app từ Màn hình chính rồi bấm Bật thông báo.'
@@ -4752,9 +4789,31 @@ return;
             }
         }
 
+        function toggleTopbarSettingsMenu(forceState) {
+            const menu = document.getElementById('topbar-settings-menu');
+            const btn = document.getElementById('btn-topbar-settings');
+            if (!menu) return;
+            const willOpen = typeof forceState === 'boolean' ? forceState : menu.classList.contains('hidden');
+            menu.classList.toggle('hidden', !willOpen);
+            if (btn) btn.setAttribute('aria-expanded', String(willOpen));
+        }
+        window.toggleTopbarSettingsMenu = toggleTopbarSettingsMenu;
+
+        document.addEventListener('click', (e) => {
+            const wrap = document.getElementById('topbar-settings-wrapper');
+            const menu = document.getElementById('topbar-settings-menu');
+            if (wrap && menu && !menu.classList.contains('hidden') && !wrap.contains(e.target)) {
+                toggleTopbarSettingsMenu(false);
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') toggleTopbarSettingsMenu(false);
+        });
+
         function updateClock() {
             const el = document.getElementById('current-time-display');
-            if (el) el.innerText = new Date().toLocaleString('vi-VN');
+            if (el) el.innerText = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' • ' + new Date().toLocaleDateString('vi-VN');
         }
 
 let firestoreUnsubscribers = [];
@@ -4779,7 +4838,7 @@ let firestoreUnsubscribers = [];
             const cfg = configMap[tab] || configMap.tasks;
 
             const headerSearchBtn = document.getElementById('btn-admin-task-search');
-            const headerSearchSpan = headerSearchBtn?.querySelector('span');
+            const headerSearchSpan = headerSearchBtn?.querySelector('.topbar-search-label') || headerSearchBtn?.querySelector('span');
             if (headerSearchBtn) headerSearchBtn.title = cfg.searchTitle;
             if (headerSearchSpan) headerSearchSpan.innerText = cfg.searchLabel;
 
@@ -8266,7 +8325,7 @@ return;
                 txt.className = isMenubarAutohideEnabled ? 'text-[11px] font-extrabold text-indigo-700' : 'text-[11px] font-extrabold text-slate-500';
             }
             if (icon) {
-                icon.className = isMenubarAutohideEnabled ? 'fa-solid fa-arrows-up-down text-indigo-600 text-[11px]' : 'fa-solid fa-lock text-slate-400 text-[11px]';
+                icon.className = isMenubarAutohideEnabled ? 'fa-solid fa-arrows-up-down text-indigo-600 w-4 text-center' : 'fa-solid fa-lock text-slate-400 w-4 text-center';
             }
             if (btn) {
                 btn.title = isMenubarAutohideEnabled ? 'Tính năng tự động ẩn Menu khi cuộn đang BẬT. Bấm để Tắt' : 'Tính năng tự động ẩn Menu khi cuộn đang TẮT. Bấm để Bật';
@@ -8333,9 +8392,9 @@ return;
             const headerTxt = document.getElementById('theme-toggle-text');
             if (headerIcon) {
                 if (isDark) {
-                    headerIcon.className = 'fa-solid fa-moon text-indigo-400 text-[11px] transition-transform duration-300';
+                    headerIcon.className = 'fa-solid fa-moon text-indigo-400 w-4 text-center transition-transform duration-300';
                 } else {
-                    headerIcon.className = 'fa-solid fa-sun text-amber-500 text-[11px] transition-transform duration-300';
+                    headerIcon.className = 'fa-solid fa-sun text-amber-500 w-4 text-center transition-transform duration-300';
                 }
             }
             if (headerTxt) {
