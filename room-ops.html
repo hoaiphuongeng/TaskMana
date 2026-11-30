@@ -364,15 +364,31 @@
             background: rgba(255, 255, 255, 0.94);
             backdrop-filter: blur(18px);
             -webkit-backdrop-filter: blur(18px);
-            padding: 0.65rem 0.85rem;
+            padding: 0.55rem 0.75rem;
             box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.12), 0 2px 6px -1px rgba(15, 23, 42, 0.05);
+            transition: padding 0.18s ease, border-radius 0.18s ease, box-shadow 0.18s ease;
+        }
+        body.staff-clean-mode.staff-scrolled #staffControlsCard {
+            padding: 0.3rem 0.45rem;
+            border-radius: 0.9rem;
+            box-shadow: 0 10px 26px -6px rgba(15, 23, 42, 0.18), 0 2px 6px -1px rgba(15, 23, 42, 0.08);
+        }
+        body.staff-clean-mode.staff-scrolled #staffProjectLabel {
+            display: none !important;
+        }
+        body.staff-clean-mode.staff-scrolled #staffProjectSelect {
+            padding-top: 0.38rem;
+            padding-bottom: 0.38rem;
+            font-size: 0.8125rem;
+            line-height: 1.25rem;
+            border-color: transparent;
+            background-color: transparent;
         }
         body.staff-clean-mode #staffControlsGrid {
             grid-template-columns: 1fr !important;
         }
-        body.staff-clean-mode #staffProjectProgressBox {
-            padding: 0.45rem 0.65rem;
-            margin-top: 0.5rem;
+        body.staff-clean-mode #staffProjectProgressCard {
+            padding: 0.55rem 0.75rem;
         }
         body.staff-clean-mode #staffFilterBar {
             padding: 0.35rem;
@@ -662,17 +678,19 @@
                     </div>
 
                     <div id="staffProjectSelectWrap">
-                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1">Dự án đang triển khai</label>
+                        <label id="staffProjectLabel" class="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-1">Dự án đang triển khai</label>
                         <div class="relative">
-                            <select id="staffProjectSelect" onchange="onStaffProjectChange()" class="w-full appearance-none bg-white border border-gray-200 rounded-xl pl-9 pr-8 py-2.5 text-sm font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+                            <select id="staffProjectSelect" onchange="onStaffProjectChange()" class="w-full appearance-none bg-white border border-gray-200 rounded-xl pl-9 pr-8 py-2.5 text-sm font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"></select>
                             <i data-lucide="briefcase" class="w-4 h-4 text-indigo-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                             <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                         </div>
                     </div>
                 </div>
+            </div>
 
-                <!-- Project Progress Bar -->
-                <div id="staffProjectProgressBox" class="bg-gray-100/80 rounded-xl p-3">
+            <!-- Project Progress Bar (Scrolls away naturally when scrolling down) -->
+            <div id="staffProjectProgressCard" class="glass rounded-2xl p-3.5 shadow-ios">
+                <div id="staffProjectProgressBox" class="bg-gray-100/80 rounded-xl p-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-1.5">
                         <span id="staffProjectMeta" class="font-medium text-gray-600">Phạm vi: 0 hạng mục</span>
                         <div class="flex items-center gap-2">
@@ -7907,6 +7925,28 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
         }
 
         window.addEventListener('resize', syncStickyHeaderOffset);
+
+        let _staffScrollTicking = false;
+        function updateStaffStickyScrollState() {
+            _staffScrollTicking = false;
+            if (!document.body.classList.contains('staff-clean-mode')) {
+                document.body.classList.remove('staff-scrolled');
+                return;
+            }
+            const y = window.scrollY || document.documentElement.scrollTop || 0;
+            const isScrolled = document.body.classList.contains('staff-scrolled');
+            if (!isScrolled && y > 36) {
+                document.body.classList.add('staff-scrolled');
+            } else if (isScrolled && y < 10) {
+                document.body.classList.remove('staff-scrolled');
+            }
+        }
+        window.addEventListener('scroll', () => {
+            if (!_staffScrollTicking) {
+                _staffScrollTicking = true;
+                requestAnimationFrame(updateStaffStickyScrollState);
+            }
+        }, { passive: true });
 
         window.addEventListener('DOMContentLoaded', () => {
             syncStickyHeaderOffset();
