@@ -279,6 +279,16 @@
         #staff-stardock {
             padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
             transition: transform 0.36s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.26s ease;
+            max-width: calc(100vw - 12px);
+            box-sizing: border-box;
+            overflow-x: auto;
+            overflow-y: visible;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+        #staff-stardock::-webkit-scrollbar {
+            display: none;
         }
         #staff-stardock.stardock-autohidden {
             transform: translate(-50%, calc(100% + 28px)) !important;
@@ -316,9 +326,47 @@
             transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease;
             cursor: pointer;
             -webkit-tap-highlight-color: transparent;
+            flex-shrink: 0;
         }
-        .stardock-btn:hover {
-            transform: translateY(-5px) scale(1.08);
+        @media (max-width: 639px) {
+            #staff-stardock {
+                width: calc(100vw - 12px);
+                max-width: calc(100vw - 12px);
+                justify-content: space-between;
+                padding-left: 0.375rem;
+                padding-right: 0.375rem;
+                gap: 0.125rem;
+                border-radius: 1.5rem;
+            }
+            .stardock-btn {
+                flex: 1 1 0%;
+                min-width: 0 !important;
+                padding: 0.2rem 0.1rem;
+            }
+            .stardock-btn .stardock-icon-box,
+            #staff-stardock-pin-box {
+                width: 2.15rem !important;
+                height: 2.15rem !important;
+                border-radius: 0.8rem;
+                font-size: 0.875rem;
+            }
+            .stardock-btn .stardock-label,
+            #staff-stardock-pin-label {
+                font-size: 9px;
+                line-height: 1.15;
+                max-width: 100%;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                text-align: center;
+            }
+            .stardock-btn:hover {
+                transform: none;
+            }
+        }
+        @media (min-width: 640px) {
+            .stardock-btn:hover {
+                transform: translateY(-5px) scale(1.08);
+            }
         }
         .stardock-btn:active {
             transform: scale(0.92);
@@ -1467,17 +1515,29 @@
                     <div id="tab-content-tasks" class="tab-content space-y-3 sm:space-y-4 hidden">
                         <!-- THANH ĐIỀU KHIỂN & BỘ LỌC HỢP NHẤT (ALL-IN-ONE TOOLBAR) -->
                         <div class="ios-card relative z-30 overflow-visible p-3 sm:p-3.5 space-y-2.5">
-                            <!-- Hàng 1: Tìm kiếm • Thời gian • Nhân sự • Chế độ xem • Giao việc mới -->
+                            <!-- Hàng 1: Chuyển nhanh Việc của tôi / Tất cả (Staff) • Tìm kiếm • Thời gian (Admin) • Nhân sự (Admin) • Chế độ xem (Admin) • Giao việc mới -->
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+                                    <!-- Bộ chuyển nhanh 1 chạm cho Nhân viên: Việc của tôi | Tất cả nhân sự -->
+                                    <div id="staff-task-scope-bar" class="staff-only hidden grid grid-cols-2 sm:inline-flex p-0.5 bg-slate-200/85 dark:bg-slate-800/90 rounded-xl border border-slate-300/70 dark:border-slate-700 w-full sm:w-auto flex-shrink-0">
+                                        <button type="button" id="btn-staff-scope-mine" onclick="setStaffTaskScope('mine')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all bg-indigo-600 text-white shadow-xs flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap">
+                                            <i class="fa-solid fa-user-check text-[11px]"></i>
+                                            <span>Việc của tôi</span>
+                                        </button>
+                                        <button type="button" id="btn-staff-scope-all" onclick="setStaffTaskScope('all')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap">
+                                            <i class="fa-solid fa-users text-[11px]"></i>
+                                            <span>Tất cả nhân sự</span>
+                                        </button>
+                                    </div>
+
                                     <!-- Ô tìm kiếm -->
-                                    <div class="relative flex-1 min-w-[160px] sm:flex-none sm:w-52 lg:w-56">
+                                    <div class="relative flex-1 min-w-[160px] sm:flex-none sm:w-56 lg:w-64">
                                         <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400"><i class="fa-solid fa-search text-[11px]"></i></span>
                                         <input type="text" id="task-search" placeholder="Tìm kiếm công việc..." class="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-300/90 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white/90 dark:bg-slate-900/90 font-semibold text-slate-900 dark:text-white shadow-2xs">
                                     </div>
 
-                                    <!-- Bộ lọc thời gian -->
-                                    <div class="flex items-center space-x-0.5 bg-slate-200/80 dark:bg-slate-800/90 p-0.5 rounded-xl overflow-x-auto max-w-full border border-slate-300/60 dark:border-slate-700/70">
+                                    <!-- Bộ lọc thời gian (Chỉ Admin) -->
+                                    <div class="admin-only hidden flex items-center space-x-0.5 bg-slate-200/80 dark:bg-slate-800/90 p-0.5 rounded-xl overflow-x-auto max-w-full border border-slate-300/60 dark:border-slate-700/70">
                                         <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 pl-2 pr-1 hidden md:inline whitespace-nowrap"><i class="fa-regular fa-clock mr-1"></i>Xem:</span>
                                         <button onclick="setTaskFutureView('day')" id="task-view-day" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all bg-white dark:bg-indigo-600 text-indigo-700 dark:text-white shadow-xs whitespace-nowrap cursor-pointer">Ngày</button>
                                         <button onclick="setTaskFutureView('week')" id="task-view-week" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all text-slate-700 dark:text-slate-300 whitespace-nowrap cursor-pointer">Tuần</button>
@@ -1485,8 +1545,8 @@
                                         <button onclick="setTaskFutureView('all')" id="task-view-all" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all text-slate-700 dark:text-slate-300 whitespace-nowrap cursor-pointer">Tất cả</button>
                                     </div>
 
-                                    <!-- Lọc nhân sự -->
-                                    <div class="relative z-40 inline-block text-left">
+                                    <!-- Lọc nhân sự chi tiết (Chỉ Admin) -->
+                                    <div class="admin-only hidden relative z-40 inline-block text-left">
                                         <button type="button" onclick="toggleMultiSelectDropdown('assignee')" class="px-3 py-1.5 rounded-xl border border-slate-300/90 dark:border-slate-700 text-xs bg-white/90 dark:bg-slate-900/90 hover:bg-white dark:hover:bg-slate-800 font-bold text-slate-900 dark:text-white shadow-2xs flex items-center space-x-2 cursor-pointer transition-all">
                                             <i class="fa-solid fa-users text-indigo-500 text-[11px]"></i>
                                             <span id="assignee-filter-label" class="max-w-[130px] truncate">Tất cả nhân sự</span>
@@ -1497,8 +1557,8 @@
                                     </div>
                                 </div>
 
-                                <!-- Nhóm bên phải: Chế độ hiển thị & Nút Giao việc mới -->
-                                <div class="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+                                <!-- Nhóm bên phải: Chế độ hiển thị & Nút Giao việc mới (Chỉ Admin) -->
+                                <div class="admin-only hidden flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
                                     <div class="flex items-center space-x-0.5 bg-slate-200/80 dark:bg-slate-800/90 p-0.5 rounded-xl border border-slate-300/60 dark:border-slate-700/70">
                                         <button type="button" onclick="setTaskDisplayMode('table')" id="btn-task-mode-table" class="px-2.5 py-1 rounded-lg text-[11px] font-black transition-all bg-white dark:bg-indigo-600 text-indigo-700 dark:text-white shadow-xs flex items-center space-x-1.5 whitespace-nowrap cursor-pointer" title="Xem dạng bảng danh sách">
                                             <i class="fa-solid fa-list text-[10px]"></i>
@@ -1510,18 +1570,18 @@
                                         </button>
                                     </div>
 
-                                    <button onclick="openTaskModal()" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold rounded-xl shadow-md shadow-indigo-600/25 transition-all flex items-center justify-center space-x-1.5 admin-only hidden text-xs whitespace-nowrap cursor-pointer">
+                                    <button onclick="openTaskModal()" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold rounded-xl shadow-md shadow-indigo-600/25 transition-all flex items-center justify-center space-x-1.5 text-xs whitespace-nowrap cursor-pointer">
                                         <i class="fa-solid fa-plus text-[11px]"></i>
                                         <span>Giao việc mới</span>
                                     </button>
                                 </div>
                             </div>
 
-                            <!-- Hàng 2: Bộ lọc Trạng thái & Khu vực trên cùng 1 dòng khoa học -->
+                            <!-- Hàng 2: Bộ lọc Trạng thái & Khu vực (Khu vực chỉ hiện cho Admin) -->
                             <div class="pt-2.5 border-t border-slate-200/80 dark:border-slate-700/70 flex flex-col xl:flex-row xl:items-center justify-between gap-2">
                                 <!-- Nhóm Trạng thái -->
                                 <div class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar py-0.5 px-0.5">
-                                    <span class="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 pr-0.5 flex items-center space-x-1 whitespace-nowrap flex-shrink-0">
+                                    <span class="hidden sm:flex text-[11px] font-extrabold text-slate-500 dark:text-slate-400 pr-0.5 items-center space-x-1 whitespace-nowrap flex-shrink-0">
                                         <i class="fa-solid fa-filter text-indigo-500 text-[10px]"></i>
                                         <span>Trạng thái:</span>
                                     </span>
@@ -1551,11 +1611,11 @@
                                     </button>
                                 </div>
 
-                                <!-- Vạch ngăn cách dọc trên màn hình lớn -->
-                                <div class="hidden xl:block h-5 w-px bg-slate-300/80 dark:bg-slate-700 flex-shrink-0"></div>
+                                <!-- Vạch ngăn cách dọc trên màn hình lớn (Chỉ Admin) -->
+                                <div class="admin-only hidden xl:block h-5 w-px bg-slate-300/80 dark:bg-slate-700 flex-shrink-0"></div>
 
-                                <!-- Nhóm Khu vực -->
-                                <div class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar py-0.5 px-0.5 flex-shrink-0">
+                                <!-- Nhóm Khu vực (Chỉ Admin) -->
+                                <div class="admin-only hidden flex items-center gap-1.5 overflow-x-auto custom-scrollbar py-0.5 px-0.5 flex-shrink-0">
                                     <span class="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 pr-0.5 flex items-center space-x-1 whitespace-nowrap flex-shrink-0">
                                         <i class="fa-solid fa-location-dot text-indigo-500 text-[10px]"></i>
                                         <span>Khu vực:</span>
@@ -1578,10 +1638,13 @@
                             </div>
                         </div>
 
-                        <div id="task-future-view-label" class="px-4 py-2.5 bg-indigo-100/70 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-200 rounded-2xl text-xs font-bold flex items-center space-x-2 border border-indigo-200 dark:border-indigo-800/60">
+                        <div id="task-future-view-label" class="admin-only hidden px-4 py-2.5 bg-indigo-100/70 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-200 rounded-2xl text-xs font-bold flex items-center space-x-2 border border-indigo-200 dark:border-indigo-800/60">
                             <i class="fa-solid fa-calendar-days text-sm text-indigo-600 dark:text-indigo-400"></i>
                             <span id="task-view-desc">Đang hiển thị công việc trong Ngày hôm nay</span>
                         </div>
+
+                        <!-- DANH SÁCH CÔNG VIỆC TỐI GIẢN CHO NHÂN VIÊN -->
+                        <div id="tasks-staff-simple-wrapper" class="hidden space-y-2.5"></div>
 
                         <div id="tasks-table-wrapper" class="ios-card overflow-hidden">
                             <div class="overflow-x-auto custom-scrollbar">
@@ -1787,51 +1850,37 @@
             </div>
 
             <!-- THANH STARDOCK BÊN DƯỚI DÀNH CHO USER NHÂN VIÊN (THAY THẾ MENU/SIDEBAR) -->
-            <nav id="staff-stardock" onmouseenter="handleStaffStardockMouseEnter()" onmouseleave="handleStaffStardockMouseLeave()" aria-label="Thanh điều hướng nhanh nhân viên" class="staff-only hidden stardock-visible fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-40 ios-dock-container px-2 sm:px-3.5 py-2 flex items-center justify-center space-x-1 sm:space-x-2.5 max-w-[96vw]">
+            <nav id="staff-stardock" onmouseenter="handleStaffStardockMouseEnter()" onmouseleave="handleStaffStardockMouseLeave()" aria-label="Thanh điều hướng nhanh nhân viên" class="staff-only hidden stardock-visible fixed bottom-2.5 sm:bottom-4 left-1/2 -translate-x-1/2 z-40 ios-dock-container px-1.5 sm:px-3.5 py-2 flex items-center justify-between sm:justify-center gap-0.5 sm:gap-2">
                 <button type="button" id="stardock-dashboard" onclick="handleStaffStardockClick('dashboard', this)" class="stardock-btn stardock-active" title="Dashboard">
-                    <div class="stardock-icon-box w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center text-base sm:text-lg shadow-md shadow-indigo-500/30 transition-all">
+                    <div class="stardock-icon-box w-9 h-9 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center text-sm sm:text-lg shadow-md shadow-indigo-500/30 transition-all">
                         <i class="fa-solid fa-chart-pie"></i>
                     </div>
-                    <span class="stardock-label text-[10px] font-bold text-slate-700 dark:text-slate-200 mt-1 whitespace-nowrap">Dashboard</span>
+                    <span class="stardock-label text-[10px] font-bold text-slate-700 dark:text-slate-200 mt-1 whitespace-nowrap"><span class="sm:hidden">Tổng quan</span><span class="hidden sm:inline">Dashboard</span></span>
                     <span class="stardock-active-dot"></span>
                 </button>
                 <button type="button" id="stardock-tasks" onclick="handleStaffStardockClick('tasks', this)" class="stardock-btn" title="Quản lý Công việc">
-                    <div class="stardock-icon-box w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center text-base sm:text-lg shadow-md shadow-amber-500/30 transition-all">
+                    <div class="stardock-icon-box w-9 h-9 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center text-sm sm:text-lg shadow-md shadow-amber-500/30 transition-all">
                         <i class="fa-solid fa-list-check"></i>
                     </div>
                     <span class="stardock-label text-[10px] font-bold text-slate-700 dark:text-slate-200 mt-1 whitespace-nowrap">Công việc</span>
                     <span class="stardock-active-dot"></span>
                 </button>
-                <button type="button" id="stardock-schedule" onclick="handleStaffStardockClick('schedule', this)" class="stardock-btn" title="Lịch Làm Việc">
-                    <div class="stardock-icon-box w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white flex items-center justify-center text-base sm:text-lg shadow-md shadow-emerald-500/30 transition-all">
-                        <i class="fa-solid fa-calendar-days"></i>
-                    </div>
-                    <span class="stardock-label text-[10px] font-bold text-slate-700 dark:text-slate-200 mt-1 whitespace-nowrap">Lịch làm việc</span>
-                    <span class="stardock-active-dot"></span>
-                </button>
                 <button type="button" id="stardock-room-ops" onclick="handleStaffStardockClick('room-ops', this)" class="stardock-btn" title="Dự án Phòng & Lan Can">
-                    <div class="stardock-icon-box w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white flex items-center justify-center text-base sm:text-lg shadow-md shadow-cyan-500/30 transition-all">
+                    <div class="stardock-icon-box w-9 h-9 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white flex items-center justify-center text-sm sm:text-lg shadow-md shadow-cyan-500/30 transition-all">
                         <i class="fa-solid fa-building"></i>
                     </div>
-                    <span class="stardock-label text-[10px] font-bold text-slate-700 dark:text-slate-200 mt-1 whitespace-nowrap">Phòng & LC</span>
-                    <span class="stardock-active-dot"></span>
-                </button>
-                <button type="button" id="stardock-kiemdinh" onclick="handleStaffStardockClick('kiemdinh', this)" class="stardock-btn" title="Kiểm Định Thiết Bị">
-                    <div class="stardock-icon-box w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white flex items-center justify-center text-base sm:text-lg shadow-md shadow-teal-500/30 transition-all">
-                        <i class="fa-solid fa-shield-halved"></i>
-                    </div>
-                    <span class="stardock-label text-[10px] font-bold text-slate-700 dark:text-slate-200 mt-1 whitespace-nowrap">Kiểm định</span>
+                    <span class="stardock-label text-[10px] font-bold text-slate-700 dark:text-slate-200 mt-1 whitespace-nowrap"><span class="sm:hidden">Phòng</span><span class="hidden sm:inline">Phòng & LC</span></span>
                     <span class="stardock-active-dot"></span>
                 </button>
                 <button type="button" id="stardock-profile-settings" onclick="handleStaffStardockClick('profile-settings', this)" class="stardock-btn" title="Cài đặt Tài khoản">
-                    <div class="stardock-icon-box w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center text-base sm:text-lg shadow-md shadow-sky-500/30 transition-all">
+                    <div class="stardock-icon-box w-9 h-9 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center text-sm sm:text-lg shadow-md shadow-sky-500/30 transition-all">
                         <i class="fa-solid fa-gear"></i>
                     </div>
                     <span class="stardock-label text-[10px] font-bold text-slate-700 dark:text-slate-200 mt-1 whitespace-nowrap">Cài đặt</span>
                     <span class="stardock-active-dot"></span>
                 </button>
-                <div class="h-9 w-px bg-slate-300/70 dark:bg-white/15 mx-0.5 flex-shrink-0"></div>
-                <button type="button" id="btn-staff-stardock-pin" onclick="toggleStaffStardockPin()" class="stardock-btn !min-w-[48px] sm:!min-w-[54px]" title="Ghim cố định hoặc Tự động ẩn thanh Stardock">
+                <div class="hidden sm:block h-9 w-px bg-slate-300/70 dark:bg-white/15 mx-0.5 flex-shrink-0"></div>
+                <button type="button" id="btn-staff-stardock-pin" onclick="toggleStaffStardockPin()" class="stardock-btn sm:!min-w-[54px]" title="Ghim cố định hoặc Tự động ẩn thanh Stardock">
                     <div id="staff-stardock-pin-box" class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-slate-200/80 dark:bg-slate-700/80 text-slate-600 dark:text-slate-200 flex items-center justify-center text-sm shadow-xs transition-all">
                         <i id="staff-stardock-pin-icon" class="fa-solid fa-thumbtack"></i>
                     </div>
@@ -2705,6 +2754,19 @@ let highlightedStaff = {};
         let taskFutureViewMode = 'day';
         let currentTaskStatusFilter = 'all';
         let currentTaskAreaFilter = 'all';
+        let staffTaskScope = 'mine'; // 'mine' | 'all'
+
+        function setStaffTaskScope(scope) {
+            staffTaskScope = (scope === 'all') ? 'all' : 'mine';
+            const btnMine = document.getElementById('btn-staff-scope-mine');
+            const btnAll = document.getElementById('btn-staff-scope-all');
+            const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all bg-indigo-600 text-white shadow-xs flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap';
+            const inactiveCls = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center space-x-1.5 cursor-pointer whitespace-nowrap';
+            if (btnMine) btnMine.className = (staffTaskScope === 'mine') ? activeCls : inactiveCls;
+            if (btnAll) btnAll.className = (staffTaskScope === 'all') ? activeCls : inactiveCls;
+            if (typeof renderTasks === 'function') renderTasks();
+        }
+        window.setStaffTaskScope = setStaffTaskScope;
         let currentTaskDisplayMode = (localStorage.getItem('tm_task_display_mode_v1') === 'kanban') ? 'kanban' : 'table';
         let draggedKanbanTaskId = null;
 
@@ -7405,10 +7467,14 @@ return;
             const selectedAssignees = Array.from(document.querySelectorAll('#multi-dropdown-assignee input[type="checkbox"]:checked')).map(cb => cb.value);
 
             const isCurrentUserAdmin = currentUser && (currentUser.id === 'shp' || currentUser.role === 'ADMIN' || currentUser.role === 'SUPER_ADMIN');
-            let baseFilteredTasks = filterTasksByTime(cloudTasks, taskFutureViewMode);
-            if (selectedAssignees.length > 0) {
-                baseFilteredTasks = baseFilteredTasks.filter(t => selectedAssignees.includes(t.assigneeId));
-            } else if (currentUser && !isCurrentUserAdmin) {
+            let baseFilteredTasks = isCurrentUserAdmin
+                ? filterTasksByTime(cloudTasks, taskFutureViewMode)
+                : [...cloudTasks];
+            if (isCurrentUserAdmin) {
+                if (selectedAssignees.length > 0) {
+                    baseFilteredTasks = baseFilteredTasks.filter(t => selectedAssignees.includes(t.assigneeId));
+                }
+            } else if (currentUser && staffTaskScope === 'mine') {
                 baseFilteredTasks = baseFilteredTasks.filter(t => t.assigneeId === currentUser.id);
             }
 
@@ -7439,8 +7505,10 @@ return;
             let processedTasks = baseFilteredTasks.filter(t => {
                 const safeTitle = String(t.title || '').toLowerCase();
                 const safeDesc = String(t.description || '').toLowerCase();
-                const matchesSearch = safeTitle.includes(searchQuery) || safeDesc.includes(searchQuery);
-                const matchesAssignee = selectedAssignees.length === 0 || selectedAssignees.includes(t.assigneeId);
+                const assigneeObjSearch = cloudUsers.find(u => u.id === t.assigneeId);
+                const safeAssignee = assigneeObjSearch ? `${assigneeObjSearch.name || ''} ${assigneeObjSearch.nickname || ''}`.toLowerCase() : '';
+                const matchesSearch = !searchQuery || safeTitle.includes(searchQuery) || safeDesc.includes(searchQuery) || safeAssignee.includes(searchQuery);
+                const matchesAssignee = !isCurrentUserAdmin || selectedAssignees.length === 0 || selectedAssignees.includes(t.assigneeId);
                 
                 let matchesStatus = true;
                 if (currentTaskStatusFilter === 'Quá Hạn') {
@@ -7450,7 +7518,7 @@ return;
                 }
 
                 const taskArea = getTaskArea(t);
-                const matchesArea = currentTaskAreaFilter === 'all' || taskArea === currentTaskAreaFilter;
+                const matchesArea = !isCurrentUserAdmin || currentTaskAreaFilter === 'all' || taskArea === currentTaskAreaFilter;
 
                 return matchesSearch && matchesAssignee && matchesStatus && matchesArea;
             });
@@ -7604,19 +7672,108 @@ return;
                 });
             }
             tbody.innerHTML = html;
+            if (!isCurrentUserAdmin && typeof renderTasksStaffSimple === 'function') {
+                renderTasksStaffSimple(processedTasks, todayStr);
+            }
             if (typeof syncTaskDisplayModeUI === 'function') syncTaskDisplayModeUI();
-            if (currentTaskDisplayMode === 'kanban' && typeof renderTasksKanban === 'function') {
+            if (isCurrentUserAdmin && currentTaskDisplayMode === 'kanban' && typeof renderTasksKanban === 'function') {
                 renderTasksKanban(processedTasks, todayStr);
             }
+        }
+
+        function renderTasksStaffSimple(tasksList, todayStr) {
+            const wrap = document.getElementById('tasks-staff-simple-wrapper');
+            if (!wrap) return;
+            if (!Array.isArray(tasksList) || tasksList.length === 0) {
+                wrap.innerHTML = `
+                    <div class="ios-card p-8 text-center text-slate-500 dark:text-slate-400 text-xs font-bold">
+                        Không có công việc nào.
+                    </div>`;
+                return;
+            }
+            wrap.innerHTML = tasksList.map(t => {
+                const assigneeObj = cloudUsers.find(u => u.id === t.assigneeId);
+                const assigneeName = assigneeObj ? (assigneeObj.nickname || assigneeObj.name) : 'Chưa giao';
+                const isMine = currentUser && t.assigneeId === currentUser.id;
+                const isOverdue = t.deadline && t.deadline < todayStr && t.status !== 'Đã Hoàn Thành' && t.status !== 'Huỷ';
+                const prog = typeof t.progress === 'number' ? t.progress : (t.status === 'Đã Hoàn Thành' ? 100 : 0);
+                const isExpanded = (expandedTaskId === t.id);
+
+                let statusCls = 'bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100';
+                let statusText = t.status || 'Chưa làm';
+                if (t.status === 'Chưa Thực Hiện') statusText = 'Chưa làm';
+                else if (t.status === 'Đang Thực Hiện') { statusCls = 'bg-amber-100 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200'; statusText = 'Đang làm'; }
+                else if (t.status === 'Đã Hoàn Thành') { statusCls = 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200'; statusText = 'Hoàn thành'; }
+                else if (t.status === 'Huỷ') { statusCls = 'bg-rose-100 dark:bg-rose-900/60 text-rose-900 dark:text-rose-200'; statusText = 'Huỷ'; }
+
+                const barCls = prog === 100 ? 'bg-emerald-500' : (isOverdue ? 'bg-rose-500' : 'bg-indigo-600');
+
+                return `
+                    <div class="ios-card p-3.5 space-y-2.5 ${isOverdue ? 'border-l-4 border-l-rose-500' : (t.status === 'Đã Hoàn Thành' ? 'border-l-4 border-l-emerald-500' : '')}">
+                        <div class="flex items-start justify-between gap-2">
+                            <button type="button" onclick="toggleTaskExpand('${t.id}')" class="text-left flex-1 min-w-0 cursor-pointer">
+                                <div class="flex items-center flex-wrap gap-1.5">
+                                    ${t.priority === 'Urgent' ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-rose-600 text-white">Gấp 🔥</span>' : ''}
+                                    <span class="font-extrabold text-sm text-slate-900 dark:text-white leading-snug break-words">${escapeHtml(t.title)}</span>
+                                </div>
+                            </button>
+                            <span class="px-2 py-0.5 rounded-lg text-[10px] font-black whitespace-nowrap shrink-0 ${statusCls}">${statusText}</span>
+                        </div>
+
+                        ${isExpanded && (t.description || t.note) ? `
+                            <div class="text-xs text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800/70 rounded-xl p-2.5 space-y-1 border border-slate-200/70 dark:border-slate-700">
+                                ${t.description ? `<p class="whitespace-pre-line font-medium">${escapeHtml(t.description)}</p>` : ''}
+                                ${t.note ? `<p class="text-[11px] text-indigo-700 dark:text-indigo-300 font-semibold"><i class="fa-regular fa-note-sticky mr-1"></i>${escapeHtml(t.note)}</p>` : ''}
+                            </div>
+                        ` : ''}
+
+                        <div class="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300 font-semibold">
+                            <div class="flex items-center flex-wrap gap-x-3 gap-y-1 min-w-0">
+                                <span class="truncate"><i class="fa-solid fa-user text-indigo-500 mr-1 text-[10px]"></i>${escapeHtml(assigneeName)}</span>
+                                <span class="${isOverdue ? 'text-rose-600 dark:text-rose-400 font-extrabold' : ''}">
+                                    <i class="fa-regular fa-calendar mr-1 text-[10px]"></i>${t.deadline ? formatViShortDate(t.deadline) : '--'}
+                                </span>
+                            </div>
+                            ${isMine ? `
+                                <button type="button" onclick="openStaffUpdateModal('${t.id}')" class="px-3 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-[11px] font-extrabold shadow-xs transition cursor-pointer shrink-0">
+                                    Cập nhật
+                                </button>
+                            ` : ''}
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <div class="flex-1 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                                <div class="h-full rounded-full ${barCls} transition-all" style="width:${prog}%"></div>
+                            </div>
+                            <span class="text-[10px] font-black text-slate-700 dark:text-slate-200 w-8 text-right">${prog}%</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function formatViShortDate(dateStr) {
+            const p = String(dateStr || '').split('T')[0].split('-');
+            return p.length === 3 ? `${p[2]}/${p[1]}` : dateStr;
         }
 
         // ==================== CHẾ ĐỘ XEM KANBAN (QUẢN LÝ CÔNG VIỆC) ====================
         function syncTaskDisplayModeUI() {
             const tableWrap = document.getElementById('tasks-table-wrapper');
             const kanbanWrap = document.getElementById('tasks-kanban-wrapper');
+            const staffSimpleWrap = document.getElementById('tasks-staff-simple-wrapper');
             const btnTable = document.getElementById('btn-task-mode-table');
             const btnKanban = document.getElementById('btn-task-mode-kanban');
 
+            const isAdmin = Boolean(currentUser && (currentUser.id === 'shp' || currentUser.role === 'ADMIN' || currentUser.role === 'SUPER_ADMIN'));
+            if (!isAdmin) {
+                if (staffSimpleWrap) staffSimpleWrap.classList.remove('hidden');
+                if (tableWrap) tableWrap.classList.add('hidden');
+                if (kanbanWrap) kanbanWrap.classList.add('hidden');
+                return;
+            }
+
+            if (staffSimpleWrap) staffSimpleWrap.classList.add('hidden');
             const isKanban = currentTaskDisplayMode === 'kanban';
             if (tableWrap) tableWrap.classList.toggle('hidden', isKanban);
             if (kanbanWrap) kanbanWrap.classList.toggle('hidden', !isKanban);
@@ -9464,6 +9621,10 @@ return;
         }
 
         function switchTab(tab) {
+            const isStaffOnly = Boolean(currentUser && !(currentUser.id === 'shp' || currentUser.role === 'ADMIN' || currentUser.role === 'SUPER_ADMIN'));
+            if (isStaffOnly && (tab === 'schedule' || tab === 'kiemdinh' || tab === 'users')) {
+                tab = 'dashboard';
+            }
             if (currentTab === tab) return;
 
             const tabs = ['dashboard', 'profile-settings', 'tasks', 'schedule', 'room-ops', 'kiemdinh', 'users', 'web-tool'];
@@ -9555,7 +9716,7 @@ if (tab === 'users') renderUsers();
         }
 
         function updateStaffStardockActive(tab) {
-            const dockTabs = ['dashboard', 'tasks', 'schedule', 'room-ops', 'kiemdinh', 'profile-settings'];
+            const dockTabs = ['dashboard', 'tasks', 'room-ops', 'profile-settings'];
             dockTabs.forEach(t => {
                 const btn = document.getElementById(`stardock-${t}`);
                 if (btn) {
