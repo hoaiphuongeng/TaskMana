@@ -1291,6 +1291,18 @@
             return firstLine.length > 120 ? (firstLine.slice(0, 117) + '...') : firstLine;
         }
 
+        function describeFirestoreError(err) {
+            const code = String(err?.code || '').replace(/^firestore\//, '');
+            const message = formatCleanSyncError(err);
+            if (code === 'permission-denied' || code === 'unauthenticated') {
+                return `${code}: Firestore từ chối truy cập. Kiểm tra Firestore Rules và Firebase Authentication. ${message}`.slice(0, 180);
+            }
+            if (code === 'unavailable' || code === 'deadline-exceeded') {
+                return `${code}: Không kết nối được Firestore; dữ liệu vẫn được giữ trong hàng đợi cục bộ. ${message}`.slice(0, 180);
+            }
+            return (code ? `${code}: ` : '') + message;
+        }
+
         try {
             db = createFirestoreClient();
         } catch (err) {
@@ -5367,7 +5379,7 @@
                     queueLocalProjectWrite(updatedProj, projectPatch);
                     try {
                         await flushPendingLocalProjectWrites();
-                        if (pendingLocalProjectWrites.has(String(projId))) throw new Error('Dự án đang chờ kết nối để đồng bộ');
+                        if (pendingLocalProjectWrites.has(String(projId))) throw new Error(lastFirestoreError || 'Dự án đang chờ kết nối để đồng bộ');
                         if (removedTaskKeys.length > 0) {
                             const CHUNK = 400;
                             for (let i = 0; i < removedTaskKeys.length; i += CHUNK) {
@@ -5413,7 +5425,7 @@
                     queueLocalProjectWrite(newProj, newProj);
                     try {
                         await flushPendingLocalProjectWrites();
-                        if (pendingLocalProjectWrites.has(String(newProjId))) throw new Error('Dự án đang chờ kết nối để đồng bộ');
+                        if (pendingLocalProjectWrites.has(String(newProjId))) throw new Error(lastFirestoreError || 'Dự án đang chờ kết nối để đồng bộ');
                         updateSyncIndicator('synced');
                     } catch (err) {
                         console.error('Lỗi tạo dự án trên Firestore:', err);
@@ -5552,11 +5564,11 @@
                 updateSyncIndicator('syncing', 'Đang gửi cập nhật lên Firestore...');
                 await flushPendingLocalTaskWrites();
                 if (pendingLocalTaskWrites.has(key)) {
-                    showToast('Đã lưu trên thiết bị; hệ thống sẽ tự đồng bộ lại khi kết nối được khôi phục.', 'error');
+                    showToast(`Đã lưu trên thiết bị; chưa lên Firestore: ${lastFirestoreError || 'đang chờ kết nối'}`, 'error');
                 }
             } else {
                 updateSyncIndicator('offline', 'Đã lưu trên thiết bị • Chờ kết nối Firestore');
-                showToast('Đã lưu trên thiết bị; dữ liệu đang chờ đồng bộ lên máy chủ.', 'error');
+                showToast(`Đã lưu trên thiết bị; dữ liệu chờ đồng bộ${lastFirestoreError ? `: ${lastFirestoreError}` : ' khi có mạng'}.`, 'error');
             }
         }
 
@@ -7023,11 +7035,15 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                         persistPendingLocalProjectWrites(flushSiteId);
                     }
                 }
-                if (currentSiteId === flushSiteId && pendingLocalProjectWrites.size === 0 && pendingLocalTaskWrites.size === 0) updateSyncIndicator('synced');
+                if (currentSiteId === flushSiteId && pendingLocalProjectWrites.size === 0 && pendingLocalTaskWrites.size === 0) {
+                    lastFirestoreError = '';
+                    updateSyncIndicator('synced');
+                }
                 else if (currentSiteId === flushSiteId) schedulePendingTaskRetry();
             } catch (err) {
-                console.warn('Đồng bộ lại dự án đang chờ thất bại:', err?.message || err);
-                if (currentSiteId === flushSiteId) updateSyncIndicator('error', 'Còn dự án chờ đồng bộ • Bấm thử lại');
+                lastFirestoreError = describeFirestoreError(err);
+                console.error('Đồng bộ lại dự án đang chờ thất bại:', err);
+                if (currentSiteId === flushSiteId) updateSyncIndicator('error', `Dự án chưa đồng bộ: ${lastFirestoreError}`);
                 schedulePendingTaskRetry();
             } finally {
                 pendingProjectFlushSites.delete(flushSiteId);
@@ -7060,13 +7076,15 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                     }
                 }
                 if (currentSiteId === flushSiteId && pendingLocalTaskWrites.size === 0 && pendingLocalProjectWrites.size === 0) {
+                    lastFirestoreError = '';
                     updateSyncIndicator('synced');
                 } else if (currentSiteId === flushSiteId) {
                     schedulePendingTaskRetry();
                 }
             } catch (err) {
-                console.warn('Đồng bộ lại các cập nhật đang chờ thất bại:', err?.message || err);
-                if (currentSiteId === flushSiteId) updateSyncIndicator('error', 'Còn dữ liệu chờ đồng bộ • Bấm thử lại');
+                lastFirestoreError = describeFirestoreError(err);
+                console.error('Đồng bộ lại các cập nhật đang chờ thất bại:', err);
+                if (currentSiteId === flushSiteId) updateSyncIndicator('error', `Cập nhật chưa đồng bộ: ${lastFirestoreError}`);
                 schedulePendingTaskRetry();
             } finally {
                 pendingTaskFlushSites.delete(flushSiteId);
@@ -7188,10 +7206,10 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 if (badgeMob) badgeMob.className = 'flex md:hidden items-center gap-1.5 bg-gray-500/15 text-gray-700 px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer active:scale-95 transition';
             } else if (status === 'error') {
                 if (dotDesk) dotDesk.className = 'w-2 h-2 rounded-full bg-red-500';
-                if (textDesk) textDesk.textContent = detail || 'Mất đồng bộ • Bấm thử lại';
+                if (textDesk) { textDesk.textContent = detail || 'Mất đồng bộ • Bấm thử lại'; textDesk.title = detail || ''; }
                 if (dotMob) dotMob.className = 'w-2 h-2 rounded-full bg-red-500';
                 if (textMob) textMob.textContent = 'Lỗi sync';
-                if (badgeMob) badgeMob.className = 'flex md:hidden items-center gap-1.5 bg-red-500/15 text-red-700 px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer active:scale-95 transition';
+                if (badgeMob) { badgeMob.className = 'flex md:hidden items-center gap-1.5 bg-red-500/15 text-red-700 px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer active:scale-95 transition'; badgeMob.title = detail || 'Lỗi đồng bộ Firestore'; }
             } else {
                 if (dotDesk) dotDesk.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
                 if (textDesk) textDesk.textContent = detail || `Đã đồng bộ Firestore • ${currentSiteName}`;
@@ -7398,14 +7416,15 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 }
 
                 if (syncGeneration !== siteSyncGeneration || syncSiteId !== currentSiteId) return;
-                lastFirestoreError = '';
                 consecutiveSyncErrors = 0;
                 if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
                 lastServerSyncTs = Date.now();
                 hasCompletedInitialSync = true;
                 if (pendingLocalTaskWrites.size || pendingLocalProjectWrites.size) {
-                    updateSyncIndicator('syncing', `Đang chờ gửi ${pendingLocalTaskWrites.size + pendingLocalProjectWrites.size} thay đổi...`);
+                    if (lastFirestoreError) updateSyncIndicator('error', `Còn ${pendingLocalTaskWrites.size + pendingLocalProjectWrites.size} thay đổi chưa gửi: ${lastFirestoreError}`);
+                    else updateSyncIndicator('syncing', `Đang chờ gửi ${pendingLocalTaskWrites.size + pendingLocalProjectWrites.size} thay đổi...`);
                 } else {
+                    lastFirestoreError = '';
                     updateSyncIndicator('synced');
                 }
                 if (showNotify) {
@@ -7491,8 +7510,10 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                         lastServerSyncTs = Date.now();
                         hasCompletedInitialSync = true;
                         if (pendingLocalTaskWrites.size || pendingLocalProjectWrites.size) {
-                            updateSyncIndicator('syncing', `Đang chờ gửi ${pendingLocalTaskWrites.size + pendingLocalProjectWrites.size} thay đổi...`);
+                            if (lastFirestoreError) updateSyncIndicator('error', `Còn ${pendingLocalTaskWrites.size + pendingLocalProjectWrites.size} thay đổi chưa gửi: ${lastFirestoreError}`);
+                            else updateSyncIndicator('syncing', `Đang chờ gửi ${pendingLocalTaskWrites.size + pendingLocalProjectWrites.size} thay đổi...`);
                         } else {
+                            lastFirestoreError = '';
                             updateSyncIndicator('synced');
                         }
                     };
