@@ -1835,13 +1835,14 @@
                 const wingDiff = wingOrder.indexOf(a.wing) - wingOrder.indexOf(b.wing);
                 return wingDiff || Number(a.suffix) - Number(b.suffix);
             });
-            sortedGroups.forEach((group, index) => {
-                const number = index + 1;
-                const axisNo = String(number).padStart(2, '0');
+            sortedGroups.forEach(group => {
+                // Tên trục bám theo hai chữ số cuối của nhóm phòng: 101/201/301 -> Trục 01.
+                const axisNumber = Number(group.suffix);
+                const axisNo = String(group.suffix).padStart(2, '0');
                 const wingPart = String(group.wing || getWingCode(group.wing) || 'W').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^a-zA-Z0-9_-]/g, '_');
                 const id = `AXIS_${wingPart}_${group.suffix}`;
                 const meta = {
-                    id, unitType: 'AXIS', axisNumber: number, axisCode: group.suffix,
+                    id, unitType: 'AXIS', axisNumber, axisCode: group.suffix,
                     wing: group.wing, floor: null, shortCode: `Trục ${axisNo}`,
                     label: `Trục ${axisNo} • ${group.wing}`,
                     roomIds: Array.from(new Set(group.roomIds)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
@@ -3990,23 +3991,46 @@
                 Issue: ['Sự cố', 'bg-red-50 text-red-700 border-red-200'],
                 Pending: ['Chưa làm', 'bg-gray-100 text-gray-600 border-gray-200']
             };
+            const listMode = state.projectViewMode === 'LIST';
+            const renderAxisCard = ({ unitId, meta, task }, compact = false) => {
+                const status = statusInfo[task.status] || statusInfo.Pending;
+                if (compact) {
+                    const tileTone = task.status === 'Done' ? 'bg-emerald-500 border-emerald-600 text-white'
+                        : task.status === 'In_Progress' ? 'bg-amber-500 border-amber-600 text-white'
+                        : task.status === 'Issue' ? 'bg-red-500 border-red-600 text-white'
+                        : 'bg-white border-gray-200 text-gray-800 hover:border-violet-400';
+                    return `<button type="button" onclick="openRoomModal('${escapeListHTML(unitId)}')" title="${escapeListHTML(meta.wing)} · ${status[0]}" class="min-h-12 rounded-xl border px-2 py-2 text-left transition ${tileTone}"><span class="block text-xs font-extrabold">${escapeListHTML(meta.shortCode)}</span><span class="mt-0.5 block text-[9px] font-semibold opacity-90">${status[0]}</span></button>`;
+                }
+                return `<button type="button" onclick="openRoomModal('${escapeListHTML(unitId)}')" class="w-full rounded-2xl border border-gray-200 bg-white p-3 text-left shadow-2xs hover:border-violet-300 hover:shadow-sm transition">
+                    <div class="flex items-start justify-between gap-2"><div><div class="font-extrabold text-sm text-violet-800">${escapeListHTML(meta.shortCode)}</div><div class="mt-0.5 text-[11px] text-gray-500">${escapeListHTML(meta.wing)} · Quản lý theo trục</div></div><span class="shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold ${status[1]}">${status[0]}</span></div>
+                    ${task.note ? `<p class="mt-2 text-xs text-gray-700 line-clamp-2">${escapeListHTML(task.note)}</p>` : '<p class="mt-2 text-xs italic text-gray-400">Chưa có ghi chú cập nhật.</p>'}
+                    <div class="mt-2 text-[10px] text-gray-400">${task.updatedBy ? `Cập nhật bởi ${escapeListHTML(task.updatedBy)}` : 'Chưa có cập nhật'}${task.updatedAt ? ` · ${escapeListHTML(task.updatedAt)}` : ''}</div>
+                </button>`;
+            };
             const groups = getActiveWings().map(wing => {
-                const items = visible.filter(item => item.meta.wing === wing);
+                const items = visible.filter(item => item.meta.wing === wing)
+                    .sort((a, b) => a.meta.axisNumber - b.meta.axisNumber);
                 if (!items.length) return '';
                 const done = items.filter(item => item.task.status === 'Done').length;
-                const cards = items.map(({ unitId, meta, task }) => {
-                    const status = statusInfo[task.status] || statusInfo.Pending;
-                    return `<button type="button" onclick="openRoomModal('${escapeListHTML(unitId)}')" class="rounded-2xl border border-gray-200 bg-white p-3 text-left shadow-2xs hover:border-violet-300 hover:shadow-sm transition">
-                        <div class="flex items-start justify-between gap-2"><div><div class="font-extrabold text-sm text-violet-800">${escapeListHTML(meta.shortCode)}</div><div class="mt-0.5 text-[11px] text-gray-500">${escapeListHTML(meta.wing)} · Quản lý theo trục</div></div><span class="shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold ${status[1]}">${status[0]}</span></div>
-                        ${task.note ? `<p class="mt-2 text-xs text-gray-700 line-clamp-2">${escapeListHTML(task.note)}</p>` : '<p class="mt-2 text-xs italic text-gray-400">Chưa có ghi chú cập nhật.</p>'}
-                        <div class="mt-2 text-[10px] text-gray-400">${task.updatedBy ? `Cập nhật bởi ${escapeListHTML(task.updatedBy)}` : 'Chưa có cập nhật'}${task.updatedAt ? ` · ${escapeListHTML(task.updatedAt)}` : ''}</div>
-                    </button>`;
-                }).join('');
-                return `<section class="glass rounded-3xl p-4 shadow-ios space-y-3"><div class="flex items-center justify-between"><h3 class="font-extrabold text-sm text-gray-900">${escapeListHTML(wing)}</h3><span class="text-xs font-bold text-emerald-700">${done}/${items.length} trục hoàn thành</span></div><div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">${cards}</div></section>`;
+                if (listMode) {
+                    return `<section class="glass rounded-3xl p-4 shadow-ios space-y-3"><div class="flex items-center justify-between"><h3 class="font-extrabold text-sm text-gray-900">${escapeListHTML(wing)}</h3><span class="text-xs font-bold text-emerald-700">${done}/${items.length} trục hoàn thành</span></div><div class="grid grid-cols-1 gap-2.5">${items.map(item => renderAxisCard(item)).join('')}</div></section>`;
+                }
+                const leftItems = items.filter(item => Number(item.meta.axisNumber) % 2 === 1);
+                const rightItems = items.filter(item => Number(item.meta.axisNumber) % 2 === 0);
+                const renderSide = (sideItems) => sideItems.map(item => renderAxisCard(item, true)).join('');
+                return `<section class="glass rounded-3xl p-4 sm:p-5 shadow-ios space-y-3 border-t-4 ${isFirstWing(wing) ? 'border-t-sky-500' : 'border-t-emerald-500'}">
+                    <div class="flex items-center justify-between gap-2"><div><h3 class="font-extrabold text-sm text-gray-900">${escapeListHTML(wing)}</h3><p class="text-[11px] text-gray-500">Sơ đồ trục công việc · phân dãy theo số trục lẻ / chẵn</p></div><span class="shrink-0 rounded-xl bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-700">${done}/${items.length} trục hoàn thành</span></div>
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-11 sm:items-stretch">
+                        <div class="space-y-1.5 sm:col-span-5"><div class="text-[10px] font-bold uppercase text-center text-gray-500">Dãy trái · Trục lẻ</div><div class="grid grid-cols-2 gap-1.5 sm:grid-cols-2">${renderSide(leftItems) || '<div class="col-span-full py-3 text-center text-[10px] text-gray-400">Chưa có trục lẻ</div>'}</div></div>
+                        <div class="flex h-1 items-center justify-center rounded-full bg-gray-200/80 sm:col-span-1 sm:h-auto sm:rounded-xl sm:py-4"><span class="hidden text-[9px] font-bold uppercase tracking-widest text-gray-500 [writing-mode:vertical-rl] rotate-180 sm:block">Hành lang</span><span class="text-[8px] font-bold uppercase tracking-widest text-gray-500 sm:hidden">Hành lang</span></div>
+                        <div class="space-y-1.5 sm:col-span-5"><div class="text-[10px] font-bold uppercase text-center text-gray-500">Dãy phải · Trục chẵn</div><div class="grid grid-cols-2 gap-1.5 sm:grid-cols-2">${renderSide(rightItems) || '<div class="col-span-full py-3 text-center text-[10px] text-gray-400">Chưa có trục chẵn</div>'}</div></div>
+                    </div>
+                </section>`;
             }).join('');
             const summary = calculateStats(proj.id);
             const pct = summary.totalTasks ? Math.round(summary.done * 100 / summary.totalTasks) : 0;
-            return `<div class="col-span-full space-y-4"><section class="glass rounded-2xl p-4 shadow-ios"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="font-extrabold text-base text-gray-900">Danh sách trục công việc</h3><p class="mt-0.5 text-xs text-gray-500">${escapeListHTML(proj.name)} · ${visible.length}/${units.length} trục theo bộ lọc</p></div><span class="text-xs font-extrabold text-violet-700">${summary.done}/${summary.totalTasks} (${pct}%)</span></div><div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]"><div class="rounded-xl bg-emerald-50 px-3 py-2 text-emerald-800"><strong>${summary.done}</strong> hoàn thành</div><div class="rounded-xl bg-amber-50 px-3 py-2 text-amber-800"><strong>${summary.inProgress}</strong> đang làm / hoãn</div><div class="rounded-xl bg-red-50 px-3 py-2 text-red-800"><strong>${summary.issue}</strong> sự cố</div><div class="rounded-xl bg-gray-100 px-3 py-2 text-gray-700"><strong>${summary.pending}</strong> chưa làm</div></div></section>${groups || '<div class="glass rounded-2xl p-8 text-center text-sm text-gray-500">Không có trục khớp bộ lọc.</div>'}</div>`;
+            const displayTitle = listMode ? 'Danh sách trục công việc' : 'Sơ đồ trục công việc';
+            return `<div class="col-span-full space-y-4"><section class="glass rounded-2xl p-4 shadow-ios"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="font-extrabold text-base text-gray-900">${displayTitle}</h3><p class="mt-0.5 text-xs text-gray-500">${escapeListHTML(proj.name)} · ${visible.length}/${units.length} trục theo bộ lọc${listMode ? '' : ' · dãy trái trục lẻ, dãy phải trục chẵn'}</p></div><span class="text-xs font-extrabold text-violet-700">${summary.done}/${summary.totalTasks} (${pct}%)</span></div><div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]"><div class="rounded-xl bg-emerald-50 px-3 py-2 text-emerald-800"><strong>${summary.done}</strong> hoàn thành</div><div class="rounded-xl bg-amber-50 px-3 py-2 text-amber-800"><strong>${summary.inProgress}</strong> đang làm / hoãn</div><div class="rounded-xl bg-red-50 px-3 py-2 text-red-800"><strong>${summary.issue}</strong> sự cố</div><div class="rounded-xl bg-gray-100 px-3 py-2 text-gray-700"><strong>${summary.pending}</strong> chưa làm</div></div></section>${groups || '<div class="glass rounded-2xl p-8 text-center text-sm text-gray-500">Không có trục khớp bộ lọc.</div>'}</div>`;
         }
 
         function renderProjectTaskList(proj) {
