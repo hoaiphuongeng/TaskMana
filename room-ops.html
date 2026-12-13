@@ -1242,23 +1242,23 @@
         let currentSiteId = new URLSearchParams(window.location.search).get('site') || DEFAULT_SITE_ID;
         let currentSiteName = currentSiteId === DEFAULT_SITE_ID ? 'Furama' : currentSiteId;
 
-        function roCol(colName) {
-            return currentSiteId === DEFAULT_SITE_ID
+        function roCol(colName, siteId = currentSiteId) {
+            return siteId === DEFAULT_SITE_ID
                 ? collection(db, colName)
-                : collection(db, 'sites', currentSiteId, colName);
+                : collection(db, 'sites', siteId, colName);
         }
-        function roDoc(colName, docId) {
-            return currentSiteId === DEFAULT_SITE_ID
+        function roDoc(colName, docId, siteId = currentSiteId) {
+            return siteId === DEFAULT_SITE_ID
                 ? doc(db, colName, String(docId))
-                : doc(db, 'sites', currentSiteId, colName, String(docId));
+                : doc(db, 'sites', siteId, colName, String(docId));
         }
-        function roRestPath(colName) {
-            return currentSiteId === DEFAULT_SITE_ID
+        function roRestPath(colName, siteId = currentSiteId) {
+            return siteId === DEFAULT_SITE_ID
                 ? colName
-                : `sites/${currentSiteId}/${colName}`;
+                : `sites/${siteId}/${colName}`;
         }
-        function roLsKey(baseKey) {
-            return currentSiteId === DEFAULT_SITE_ID ? baseKey : `${baseKey}__${currentSiteId}`;
+        function roLsKey(baseKey, siteId = currentSiteId) {
+            return siteId === DEFAULT_SITE_ID ? baseKey : `${baseKey}__${siteId}`;
         }
 
         let db = null;
@@ -1751,6 +1751,8 @@
         }
 
         async function loadPropertyConfigFromFirestore(fallbackConfig = null) {
+            const configSiteId = currentSiteId;
+            const configGeneration = siteSyncGeneration;
             const cached = loadPropertyConfigLocalCache();
             if (cached) {
                 applyPropertyConfig(cached, { refreshUI: true });
@@ -1762,7 +1764,8 @@
 
             if (!db) return;
             try {
-                const snap = await getDoc(roDoc('site_settings', 'property_config'));
+                const snap = await getDoc(roDoc('site_settings', 'property_config', configSiteId));
+                if (configGeneration !== siteSyncGeneration || configSiteId !== currentSiteId) return;
                 if (snap.exists()) {
                     const data = snap.data();
                     if (data && Array.isArray(data.wings) && data.wings.length > 0) {
@@ -1773,7 +1776,8 @@
                 } else if (fallbackConfig && Array.isArray(fallbackConfig.wings) && fallbackConfig.wings.length > 0) {
                     const normalized = normalizePropertyConfig(fallbackConfig);
                     try { localStorage.setItem(roLsKey('roomops_property_config_v1'), JSON.stringify(normalized)); } catch (e) {}
-                    await setDoc(roDoc('site_settings', 'property_config'), normalized, { merge: true }).catch(() => {});
+                    await setDoc(roDoc('site_settings', 'property_config', configSiteId), normalized, { merge: true }).catch(() => {});
+                    if (configGeneration !== siteSyncGeneration || configSiteId !== currentSiteId) return;
                     applyPropertyConfig(normalized, { refreshUI: true });
                 }
             } catch (err) {
@@ -2469,7 +2473,7 @@
 
 
         function getRailingLayoutStorageKey(projectId, wing, floor) {
-            return `roomops_railing_layout_${projectId}_${wing.replace(/\s+/g, '_')}_T${floor}`;
+            return roLsKey(`roomops_railing_layout_${projectId}_${wing.replace(/\s+/g, '_')}_T${floor}`);
         }
 
         function getRailingEditorOptionsStorageKey(projectId, wing, floor) {
@@ -2590,7 +2594,7 @@
                             localStorage.setItem(getRailingLayoutStorageKey(proj.id, 'Garden Wing', floorNum), JSON.stringify(saved));
                         } catch (e) {}
                         if (db) {
-                            setDoc(roDoc('projects', proj.id), proj).catch(() => {});
+                            setDoc(roDoc('projects', proj.id), { railingLayouts: { [layoutKey]: saved } }, { merge: true }).catch(() => {});
                         }
                     }
                     applySavedRailingRoomOffsets(canvas, proj);
@@ -3189,7 +3193,7 @@
                 localStorage.setItem(getRailingLayoutStorageKey(editor.projectId, editor.wing, editor.floor), JSON.stringify(payload));
             } catch (err) { console.warn('Không thể lưu layout lan can cục bộ:', err); }
             if (db) {
-                setDoc(roDoc('projects', editor.projectId), proj).catch(err => {
+                setDoc(roDoc('projects', editor.projectId), { railingLayouts: { [layoutKey]: payload } }, { merge: true }).catch(err => {
                     console.warn('Không thể đồng bộ layout lan can lên Firestore:', err);
                     showToast('Đã lưu trên thiết bị, nhưng chưa đồng bộ được Firestore.', 'error');
                 });
@@ -4003,7 +4007,7 @@
         function getProjectRoomLayouts(project) {
             if (!project) return {};
             if (project.roomLayouts && typeof project.roomLayouts === 'object') return project.roomLayouts;
-            try { return JSON.parse(localStorage.getItem(`roomops_room_layout_${project.id}`) || '{}'); }
+            try { return JSON.parse(localStorage.getItem(roLsKey(`roomops_room_layout_${project.id}`)) || '{}'); }
             catch (err) { return {}; }
         }
 
@@ -4059,7 +4063,7 @@
             proj.roomLayouts = cleanedLayouts;
 
             try {
-                localStorage.setItem(`roomops_room_layout_${proj.id}`, JSON.stringify(cleanedLayouts));
+                localStorage.setItem(roLsKey(`roomops_room_layout_${proj.id}`), JSON.stringify(cleanedLayouts));
             } catch (err) {
                 console.warn('Không lưu được layout Garden Wing cục bộ:', err);
             }
@@ -4119,7 +4123,7 @@
             state.roomLayoutArrangeMode = false;
 
             try {
-                localStorage.setItem(`roomops_room_layout_${proj.id}`, JSON.stringify(rebuiltLayouts));
+                localStorage.setItem(roLsKey(`roomops_room_layout_${proj.id}`), JSON.stringify(rebuiltLayouts));
             } catch (err) {
                 console.warn('Không lưu được layout cả 2 khu cục bộ:', err);
             }
@@ -4145,7 +4149,7 @@
             const layouts = { ...getProjectRoomLayouts(project) };
             layouts[key] = Array.from(groupElement.querySelectorAll('[data-room-layout-tile]')).map(tile => tile.dataset.roomLayoutTile);
             project.roomLayouts = layouts;
-            try { localStorage.setItem(`roomops_room_layout_${project.id}`, JSON.stringify(layouts)); } catch (err) { console.warn('Không lưu được layout phòng trên thiết bị:', err); }
+            try { localStorage.setItem(roLsKey(`roomops_room_layout_${project.id}`), JSON.stringify(layouts)); } catch (err) { console.warn('Không lưu được layout phòng trên thiết bị:', err); }
             document.getElementById('btnRoomLayoutReset')?.classList.toggle('hidden', !Object.keys(layouts).length);
             if (db) setDoc(roDoc('projects', project.id), { roomLayouts: layouts }, { merge: true })
                 .catch(err => { console.warn('Không đồng bộ được layout phòng lên Firestore:', err); showToast('Đã lưu thứ tự trên thiết bị, nhưng chưa đồng bộ được lên máy chủ.'); });
@@ -4509,7 +4513,7 @@
             } catch (err) { console.warn(err); }
 
             if (db) {
-                setDoc(roDoc('projects', proj.id), proj).catch(err => console.warn(err));
+                setDoc(roDoc('projects', proj.id), { railingLayouts: { [layoutKey]: updatedPayload } }, { merge: true }).catch(err => console.warn(err));
             }
 
             if (canvas) {
@@ -4558,6 +4562,7 @@
             }
 
             proj.railingLayouts = { ...(proj.railingLayouts || {}) };
+            const railingLayoutUpdates = {};
 
             allAreas.forEach(area => {
                 if (area.wing === stdWing && area.floor === stdFloor) return;
@@ -4673,6 +4678,7 @@
                 };
 
                 proj.railingLayouts[layoutKey] = areaPayload;
+                railingLayoutUpdates[layoutKey] = areaPayload;
                 try {
                     localStorage.setItem(getRailingLayoutStorageKey(proj.id, area.wing, area.floor), JSON.stringify(areaPayload));
                 } catch (err) {
@@ -4681,7 +4687,7 @@
             });
 
             if (db) {
-                setDoc(roDoc('projects', proj.id), proj).catch(err => console.warn(err));
+                setDoc(roDoc('projects', proj.id), { railingLayouts: railingLayoutUpdates }, { merge: true }).catch(err => console.warn(err));
             }
 
             // Refresh all active canvas instances so they load the newly applied standard immediately
@@ -4744,7 +4750,7 @@
             if (!project || !canEditRailingLayout()) return;
             if (!confirm('Khôi phục thứ tự mặc định cho toàn bộ sơ đồ phòng của dự án này? Dữ liệu tiến độ và ghi chú không bị ảnh hưởng.')) return;
             project.roomLayouts = {};
-            try { localStorage.removeItem(`roomops_room_layout_${project.id}`); } catch (err) { console.warn(err); }
+            try { localStorage.removeItem(roLsKey(`roomops_room_layout_${project.id}`)); } catch (err) { console.warn(err); }
             if (db) setDoc(roDoc('projects', project.id), { roomLayouts: {} }, { merge: true })
                 .catch(err => { console.warn('Không thể đồng bộ layout mặc định:', err); showToast('Đã khôi phục trên thiết bị nhưng chưa đồng bộ được lên máy chủ.'); });
             state.roomLayoutArrangeMode = false;
@@ -5355,10 +5361,13 @@
                     }
                 });
 
+                const projectPatch = { name, deadline, priority, description, targetType: state.projectFormTargetType, targetRooms, updatedAtTs: nowTs };
                 if (db) {
                     updateSyncIndicator('syncing');
+                    queueLocalProjectWrite(updatedProj, projectPatch);
                     try {
-                        await setDoc(roDoc('projects', projId), updatedProj, { merge: true });
+                        await flushPendingLocalProjectWrites();
+                        if (pendingLocalProjectWrites.has(String(projId))) throw new Error('Dự án đang chờ kết nối để đồng bộ');
                         if (removedTaskKeys.length > 0) {
                             const CHUNK = 400;
                             for (let i = 0; i < removedTaskKeys.length; i += CHUNK) {
@@ -5401,8 +5410,10 @@
 
                 if (db) {
                     updateSyncIndicator('syncing');
+                    queueLocalProjectWrite(newProj, newProj);
                     try {
-                        await setDoc(roDoc('projects', newProjId), newProj, { merge: true });
+                        await flushPendingLocalProjectWrites();
+                        if (pendingLocalProjectWrites.has(String(newProjId))) throw new Error('Dự án đang chờ kết nối để đồng bộ');
                         updateSyncIndicator('synced');
                     } catch (err) {
                         console.error('Lỗi tạo dự án trên Firestore:', err);
@@ -5410,9 +5421,11 @@
                         showToast('Lỗi lưu dự án mới lên Firestore: ' + (err.message || err), 'error');
                     }
                 }
+                saveRoomOpsLocalCache();
                 showToast(`Đã khởi tạo dự án "${name}" (${targetRooms.length} hạng mục)!`);
             }
 
+            saveRoomOpsLocalCache();
             closeCreateProjectModal();
             updateAdminDashboard();
             renderStaffView();
@@ -5510,7 +5523,6 @@
                 updatedAtTs: nowTs
             };
             state.tasks[key] = updatedTask;
-            pendingLocalTaskWrites.set(key, { data: updatedTask, ts: nowTs });
 
             const meta = getUnitMeta(unitId);
             const newLog = {
@@ -5526,6 +5538,10 @@
             };
             state.activityLogs.unshift(newLog);
             state.activityLogs = state.activityLogs.slice(0, 30);
+            // Persist both the optimistic state and its outbox before any network request.
+            pendingLocalTaskWrites.set(key, { data: updatedTask, log: newLog, ts: nowTs, siteId: currentSiteId });
+            persistPendingLocalTaskWrites();
+            saveRoomOpsLocalCache();
 
             closeRoomModal();
             renderStaffView();
@@ -5533,19 +5549,14 @@
             showToast(`Đã lưu trạng thái ${meta ? meta.shortCode : unitId}!`);
 
             if (db) {
-                updateSyncIndicator('syncing');
-                try {
-                    await Promise.all([
-                        setDoc(roDoc('tasks', key), updatedTask, { merge: true }),
-                        setDoc(roDoc('activity_logs', newLog.id), newLog, { merge: true })
-                    ]);
-                    pendingLocalTaskWrites.delete(key);
-                    updateSyncIndicator('synced');
-                } catch (err) {
-                    console.error('Lỗi đồng bộ trạng thái phòng lên Firestore:', err);
-                    updateSyncIndicator('error');
-                    showToast('Chưa đồng bộ được lên Firestore: ' + (err.message || err), 'error');
+                updateSyncIndicator('syncing', 'Đang gửi cập nhật lên Firestore...');
+                await flushPendingLocalTaskWrites();
+                if (pendingLocalTaskWrites.has(key)) {
+                    showToast('Đã lưu trên thiết bị; hệ thống sẽ tự đồng bộ lại khi kết nối được khôi phục.', 'error');
                 }
+            } else {
+                updateSyncIndicator('offline', 'Đã lưu trên thiết bị • Chờ kết nối Firestore');
+                showToast('Đã lưu trên thiết bị; dữ liệu đang chờ đồng bộ lên máy chủ.', 'error');
             }
         }
 
@@ -6870,16 +6881,23 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
         const isEmbeddedInTaskmana = (window.self !== window.top) || new URLSearchParams(window.location.search).get('embedded') === '1';
 
         const pendingLocalTaskWrites = new Map();
+        const pendingLocalProjectWrites = new Map();
+        const pendingProjectFlushSites = new Set();
         const RO_CACHE_KEYS = {
             projects: 'roomops_cache_projects_v1',
             tasks: 'roomops_cache_tasks_v1',
-            logs: 'roomops_cache_logs_v1'
+            logs: 'roomops_cache_logs_v1',
+            pendingTaskWrites: 'roomops_pending_task_writes_v1',
+            pendingProjectWrites: 'roomops_pending_project_writes_v1'
         };
+        const pendingTaskFlushSites = new Set();
+        let pendingTaskRetryTimer = null;
         let firestoreUnsubscribers = [];
         let lastServerSyncTs = 0;
         let lastResumeTriggerTs = 0;
         let lastFirestoreError = '';
-        let resyncInFlight = false;
+        const resyncInFlightGenerations = new Set();
+        let siteSyncGeneration = 0;
         let hasCompletedInitialSync = false;
         let realtimeHealthy = false;
         let activeListenersSiteId = '';
@@ -6889,16 +6907,171 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
 
         function saveRoomOpsLocalCache() {
             try {
-                if (Array.isArray(state.projects) && state.projects.length > 0) {
-                    localStorage.setItem(roLsKey(RO_CACHE_KEYS.projects), JSON.stringify(state.projects));
+                // Store empty authoritative collections too, so deleted cloud data is not resurrected from stale cache.
+                localStorage.setItem(roLsKey(RO_CACHE_KEYS.projects), JSON.stringify(Array.isArray(state.projects) ? state.projects : []));
+                localStorage.setItem(roLsKey(RO_CACHE_KEYS.tasks), JSON.stringify(state.tasks && typeof state.tasks === 'object' ? state.tasks : {}));
+                localStorage.setItem(roLsKey(RO_CACHE_KEYS.logs), JSON.stringify(Array.isArray(state.activityLogs) ? state.activityLogs.slice(0, 25) : []));
+            } catch (e) {
+                console.warn('Không thể lưu cache RoomOps trên thiết bị:', e?.message || e);
+            }
+        }
+
+        function persistPendingLocalTaskWrites(siteId = currentSiteId) {
+            try {
+                const entries = Array.from(pendingLocalTaskWrites.entries()).filter(([, entry]) => (entry.siteId || siteId) === siteId);
+                const storageKey = roLsKey(RO_CACHE_KEYS.pendingTaskWrites, siteId);
+                if (entries.length) {
+                    localStorage.setItem(storageKey, JSON.stringify(entries));
+                } else {
+                    localStorage.removeItem(storageKey);
                 }
-                if (state.tasks && Object.keys(state.tasks).length > 0) {
-                    localStorage.setItem(roLsKey(RO_CACHE_KEYS.tasks), JSON.stringify(state.tasks));
+            } catch (e) {
+                console.warn('Không thể lưu hàng đợi đồng bộ trên thiết bị:', e?.message || e);
+            }
+        }
+
+        function restorePendingLocalTaskWrites() {
+            pendingLocalTaskWrites.clear();
+            try {
+                const raw = localStorage.getItem(roLsKey(RO_CACHE_KEYS.pendingTaskWrites));
+                if (!raw) return;
+                const entries = JSON.parse(raw);
+                if (!Array.isArray(entries)) return;
+                entries.forEach(([key, entry]) => {
+                    if (!key || !entry?.data || !Number.isFinite(Number(entry.ts))) return;
+                    const ts = Number(entry.ts);
+                    if (entry.siteId && entry.siteId !== currentSiteId) return;
+                    pendingLocalTaskWrites.set(String(key), { ...entry, siteId: currentSiteId, ts });
+                    state.tasks[String(key)] = entry.data;
+                    if (entry.log?.id && !state.activityLogs.some(log => log.id === entry.log.id)) {
+                        state.activityLogs.unshift(entry.log);
+                    }
+                });
+                state.activityLogs = state.activityLogs.slice(0, 30);
+                saveRoomOpsLocalCache();
+            } catch (e) {
+                console.warn('Không thể khôi phục hàng đợi đồng bộ:', e?.message || e);
+            }
+        }
+
+        function schedulePendingTaskRetry(delayMs = 5000) {
+            if (pendingTaskRetryTimer || !navigator.onLine || (pendingLocalTaskWrites.size === 0 && pendingLocalProjectWrites.size === 0)) return;
+            pendingTaskRetryTimer = setTimeout(() => {
+                pendingTaskRetryTimer = null;
+                flushPendingLocalProjectWrites();
+                flushPendingLocalTaskWrites();
+            }, delayMs);
+        }
+
+        function persistPendingLocalProjectWrites(siteId = currentSiteId) {
+            try {
+                const entries = Array.from(pendingLocalProjectWrites.entries()).filter(([, entry]) => (entry.siteId || siteId) === siteId);
+                const storageKey = roLsKey(RO_CACHE_KEYS.pendingProjectWrites, siteId);
+                if (entries.length) localStorage.setItem(storageKey, JSON.stringify(entries));
+                else localStorage.removeItem(storageKey);
+            } catch (e) {
+                console.warn('Không thể lưu hàng đợi dự án trên thiết bị:', e?.message || e);
+            }
+        }
+
+        function restorePendingLocalProjectWrites() {
+            pendingLocalProjectWrites.clear();
+            try {
+                const raw = localStorage.getItem(roLsKey(RO_CACHE_KEYS.pendingProjectWrites));
+                const entries = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(entries)) return;
+                entries.forEach(([id, entry]) => {
+                    if (!id || !entry?.data || !Number.isFinite(Number(entry.ts))) return;
+                    if (entry.siteId && entry.siteId !== currentSiteId) return;
+                    const restored = { ...entry, siteId: currentSiteId, ts: Number(entry.ts) };
+                    pendingLocalProjectWrites.set(String(id), restored);
+                    const index = state.projects.findIndex(project => String(project.id) === String(id));
+                    if (index >= 0) state.projects[index] = restored.data;
+                    else state.projects.push(restored.data);
+                });
+                sortProjectsList(state.projects);
+                if (!state.staffSelectedProjectId) state.staffSelectedProjectId = state.projects[0]?.id || '';
+                saveRoomOpsLocalCache();
+            } catch (e) {
+                console.warn('Không thể khôi phục hàng đợi dự án:', e?.message || e);
+            }
+        }
+
+        function queueLocalProjectWrite(project, cloudData = project) {
+            if (!project?.id) return;
+            const ts = Number(project.updatedAtTs || project.createdAtTs || Date.now());
+            pendingLocalProjectWrites.set(String(project.id), {
+                data: project,
+                cloudData,
+                ts,
+                siteId: currentSiteId
+            });
+            persistPendingLocalProjectWrites();
+            saveRoomOpsLocalCache();
+        }
+
+        async function flushPendingLocalProjectWrites() {
+            const flushSiteId = currentSiteId;
+            if (!db || !navigator.onLine || pendingProjectFlushSites.has(flushSiteId) || pendingLocalProjectWrites.size === 0) return;
+            pendingProjectFlushSites.add(flushSiteId);
+            try {
+                for (const [id, entry] of Array.from(pendingLocalProjectWrites.entries())) {
+                    if ((entry.siteId || flushSiteId) !== flushSiteId || pendingLocalProjectWrites.get(id)?.ts !== entry.ts) continue;
+                    await setDoc(roDoc('projects', id, flushSiteId), entry.cloudData || entry.data, { merge: true });
+                    if (pendingLocalProjectWrites.get(id)?.ts === entry.ts && pendingLocalProjectWrites.get(id)?.siteId === flushSiteId) {
+                        pendingLocalProjectWrites.delete(id);
+                        persistPendingLocalProjectWrites(flushSiteId);
+                    }
                 }
-                if (Array.isArray(state.activityLogs) && state.activityLogs.length > 0) {
-                    localStorage.setItem(roLsKey(RO_CACHE_KEYS.logs), JSON.stringify(state.activityLogs.slice(0, 25)));
+                if (currentSiteId === flushSiteId && pendingLocalProjectWrites.size === 0 && pendingLocalTaskWrites.size === 0) updateSyncIndicator('synced');
+                else if (currentSiteId === flushSiteId) schedulePendingTaskRetry();
+            } catch (err) {
+                console.warn('Đồng bộ lại dự án đang chờ thất bại:', err?.message || err);
+                if (currentSiteId === flushSiteId) updateSyncIndicator('error', 'Còn dự án chờ đồng bộ • Bấm thử lại');
+                schedulePendingTaskRetry();
+            } finally {
+                pendingProjectFlushSites.delete(flushSiteId);
+                if ((pendingLocalProjectWrites.size > 0 || pendingLocalTaskWrites.size > 0) && navigator.onLine) schedulePendingTaskRetry(1000);
+            }
+        }
+
+        async function flushPendingLocalTaskWrites() {
+            const flushSiteId = currentSiteId;
+            if (!db || !navigator.onLine || pendingTaskFlushSites.has(flushSiteId) || pendingLocalTaskWrites.size === 0) return;
+            pendingTaskFlushSites.add(flushSiteId);
+            try {
+                for (const [key, entry] of Array.from(pendingLocalTaskWrites.entries())) {
+                    if ((entry.siteId || flushSiteId) !== flushSiteId || pendingLocalTaskWrites.get(key)?.ts !== entry.ts) continue;
+                    const batch = writeBatch(db);
+                    let hasBatchWrites = false;
+                    if (!entry.taskSuperseded) {
+                        batch.set(roDoc('tasks', key, flushSiteId), entry.data, { merge: true });
+                        hasBatchWrites = true;
+                    }
+                    if (entry.log?.id) {
+                        batch.set(roDoc('activity_logs', entry.log.id, flushSiteId), entry.log, { merge: true });
+                        hasBatchWrites = true;
+                    }
+                    if (hasBatchWrites) await batch.commit();
+                    // A newer edit or site switch may have replaced this queue entry while the write was in flight.
+                    if (pendingLocalTaskWrites.get(key)?.ts === entry.ts && pendingLocalTaskWrites.get(key)?.siteId === flushSiteId) {
+                        pendingLocalTaskWrites.delete(key);
+                        persistPendingLocalTaskWrites(flushSiteId);
+                    }
                 }
-            } catch (e) {}
+                if (currentSiteId === flushSiteId && pendingLocalTaskWrites.size === 0 && pendingLocalProjectWrites.size === 0) {
+                    updateSyncIndicator('synced');
+                } else if (currentSiteId === flushSiteId) {
+                    schedulePendingTaskRetry();
+                }
+            } catch (err) {
+                console.warn('Đồng bộ lại các cập nhật đang chờ thất bại:', err?.message || err);
+                if (currentSiteId === flushSiteId) updateSyncIndicator('error', 'Còn dữ liệu chờ đồng bộ • Bấm thử lại');
+                schedulePendingTaskRetry();
+            } finally {
+                pendingTaskFlushSites.delete(flushSiteId);
+                if (pendingLocalTaskWrites.size > 0 && navigator.onLine) schedulePendingTaskRetry(1000);
+            }
         }
 
         function hydrateRoomOpsFromLocalCache() {
@@ -6956,13 +7129,14 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             return null;
         }
 
-        async function fetchCollectionViaRest(colName, timeoutMs = 15000) {
+        async function fetchCollectionViaRest(colName, timeoutMs = 15000, siteId = currentSiteId) {
             const docs = [];
             let pageToken = '';
             let guard = 0;
-            while (guard < 10) {
+            while (true) {
                 guard++;
-                const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/${roRestPath(colName)}?pageSize=300${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}&key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+                if (guard > 1000) throw new Error(`REST ${colName}: vượt giới hạn an toàn khi phân trang`);
+                const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/${roRestPath(colName, siteId)}?pageSize=300${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}&key=${encodeURIComponent(firebaseConfig.apiKey)}`;
                 const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
                 const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
                 let res;
@@ -7044,25 +7218,49 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             });
         }
 
-        function mergePendingLocalTasks(serverTasksMap) {
-            const now = Date.now();
+        function mergePendingLocalTasks(serverTasksMap, isAuthoritativeServer = false) {
+            let queueChanged = false;
             pendingLocalTaskWrites.forEach((entry, key) => {
-                if (now - entry.ts > 20000) {
-                    pendingLocalTaskWrites.delete(key);
+                const remote = serverTasksMap[key];
+                const remoteTs = Number(remote?.updatedAtTs || 0);
+                if (isAuthoritativeServer && remote && remoteTs >= entry.ts) {
+                    // Never replay an older task over a newer server version; keep its log queued.
+                    if (!entry.taskSuperseded) {
+                        pendingLocalTaskWrites.set(key, { ...entry, taskSuperseded: true });
+                        queueChanged = true;
+                    }
                     return;
                 }
-                const remote = serverTasksMap[key];
-                if (!remote || Number(remote.updatedAtTs || 0) < entry.ts) {
+                if (!remote || remoteTs < entry.ts) {
                     serverTasksMap[key] = entry.data;
                 }
             });
+            if (queueChanged) persistPendingLocalTaskWrites();
             return serverTasksMap;
+        }
+
+        function mergePendingLocalProjects(list, isAuthoritativeServer = false) {
+            let changed = false;
+            pendingLocalProjectWrites.forEach((entry, id) => {
+                const index = list.findIndex(project => String(project.id) === String(id));
+                const remote = index >= 0 ? list[index] : null;
+                if (isAuthoritativeServer && remote && Number(remote.updatedAtTs || remote.createdAtTs || 0) >= entry.ts) {
+                    pendingLocalProjectWrites.delete(id);
+                    changed = true;
+                    return;
+                }
+                if (remote) list[index] = entry.data;
+                else list.push(entry.data);
+            });
+            if (changed) persistPendingLocalProjectWrites();
+            return list;
         }
 
         function applyProjectsArray(list, isAuthoritativeServer = false) {
             if (!isAuthoritativeServer && list.length === 0 && state.projects.length > 0) {
                 return;
             }
+            list = mergePendingLocalProjects(list, isAuthoritativeServer);
             sortProjectsList(list);
             state.projects = list;
             if (!state.staffSelectedProjectId || !list.some(p => p.id === state.staffSelectedProjectId)) {
@@ -7077,7 +7275,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             if (!isAuthoritativeServer && Object.keys(nextTasks).length === 0 && Object.keys(state.tasks).length > 0) {
                 return;
             }
-            state.tasks = mergePendingLocalTasks(nextTasks);
+            state.tasks = mergePendingLocalTasks(nextTasks, isAuthoritativeServer);
             saveRoomOpsLocalCache();
             updateAdminDashboard();
             if (state.currentRole === 'staff') renderStaffView();
@@ -7143,10 +7341,12 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 return;
             }
             const now = Date.now();
+            const syncSiteId = currentSiteId;
+            const syncGeneration = siteSyncGeneration;
             if (!showNotify && (now - lastServerSyncTs < 5000)) return;
-            if (resyncInFlight) return;
+            if (resyncInFlightGenerations.has(syncGeneration)) return;
 
-            resyncInFlight = true;
+            resyncInFlightGenerations.add(syncGeneration);
             if (!silent || !hasCompletedInitialSync) {
                 updateSyncIndicator('syncing');
             }
@@ -7160,10 +7360,11 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                             new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
                         ]);
                         const [projSnap, tasksSnap, logsSnap] = await withTimeout(Promise.all([
-                            getDocsFromServer(roCol('projects')),
-                            getDocsFromServer(roCol('tasks')),
-                            getDocsFromServer(roCol('activity_logs')).catch(() => null)
+                            getDocsFromServer(roCol('projects', syncSiteId)),
+                            getDocsFromServer(roCol('tasks', syncSiteId)),
+                            getDocsFromServer(roCol('activity_logs', syncSiteId)).catch(() => null)
                         ]), 15000);
+                        if (syncGeneration !== siteSyncGeneration || syncSiteId !== currentSiteId) return;
                         applyProjectsSnapshot(projSnap, true);
                         applyTasksSnapshot(tasksSnap, true);
                         if (logsSnap) applyLogsSnapshot(logsSnap);
@@ -7176,10 +7377,11 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 // Fallback bằng REST API trực tiếp nếu SDK bị chặn/chậm trong iframe hoặc Wi-Fi nội bộ
                 if (!loadedViaSdk) {
                     const [projDocs, taskDocs, logDocs] = await Promise.all([
-                        fetchCollectionViaRest('projects'),
-                        fetchCollectionViaRest('tasks'),
-                        fetchCollectionViaRest('activity_logs').catch(() => [])
+                        fetchCollectionViaRest('projects', 15000, syncSiteId),
+                        fetchCollectionViaRest('tasks', 15000, syncSiteId),
+                        fetchCollectionViaRest('activity_logs', 15000, syncSiteId).catch(() => [])
                     ]);
+                    if (syncGeneration !== siteSyncGeneration || syncSiteId !== currentSiteId) return;
                     const projList = projDocs.map(d => ({ ...d.data, id: d.id }));
                     const taskMap = {};
                     taskDocs.forEach(d => {
@@ -7195,12 +7397,17 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                     }
                 }
 
+                if (syncGeneration !== siteSyncGeneration || syncSiteId !== currentSiteId) return;
                 lastFirestoreError = '';
                 consecutiveSyncErrors = 0;
                 if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
                 lastServerSyncTs = Date.now();
                 hasCompletedInitialSync = true;
-                updateSyncIndicator('synced');
+                if (pendingLocalTaskWrites.size || pendingLocalProjectWrites.size) {
+                    updateSyncIndicator('syncing', `Đang chờ gửi ${pendingLocalTaskWrites.size + pendingLocalProjectWrites.size} thay đổi...`);
+                } else {
+                    updateSyncIndicator('synced');
+                }
                 if (showNotify) {
                     showToast(`Đã đồng bộ ${state.projects.length} dự án & ${Object.keys(state.tasks).length} hạng mục từ Firestore!`);
                 }
@@ -7211,6 +7418,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 if (isFatalFirestoreAssertionError(err)) {
                     recoverFromFatalFirestoreAssertion();
                 }
+                if (syncGeneration !== siteSyncGeneration || syncSiteId !== currentSiteId) return;
                 if (showNotify || consecutiveSyncErrors >= 2 || !hasCompletedInitialSync) {
                     updateSyncIndicator('error', 'Mất đồng bộ • Bấm thử lại');
                     updateAdminDashboard();
@@ -7219,13 +7427,13 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                     // Lỗi thoáng qua lần đầu: tự thử lại sau 3.5 giây mà chưa nhấp nháy đỏ gây hoang mang
                     updateSyncIndicator('syncing', 'Đang kết nối lại...');
                     setTimeout(() => {
-                        if (navigator.onLine && !resyncInFlight) {
+                        if (navigator.onLine && !resyncInFlightGenerations.has(siteSyncGeneration)) {
                             syncRoomOpsFromServer(false, { silent: false });
                         }
                     }, 3500);
                 }
             } finally {
-                resyncInFlight = false;
+                resyncInFlightGenerations.delete(syncGeneration);
             }
         }
 
@@ -7246,6 +7454,8 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             syncInitInFlight = true;
             const setupListeners = () => {
                 try {
+                    const listenerSiteId = currentSiteId;
+                    const listenerGeneration = siteSyncGeneration;
                     if (firestoreUnsubscribers.length > 0) {
                         firestoreUnsubscribers.forEach(unsub => { try { unsub(); } catch (_) {} });
                         firestoreUnsubscribers = [];
@@ -7256,7 +7466,8 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                     }
 
                     if (!isEmbeddedInTaskmana) {
-                        const unsubStaff = onSnapshot(roCol('staff_members'), (snap) => {
+                        const unsubStaff = onSnapshot(roCol('staff_members', listenerSiteId), (snap) => {
+                            if (listenerGeneration !== siteSyncGeneration || listenerSiteId !== currentSiteId) return;
                             const list = [];
                             snap.forEach(d => {
                                 const fallback = DEFAULT_STAFF_MEMBERS.find(s => s.id === d.id) || {};
@@ -7279,16 +7490,22 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                         if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
                         lastServerSyncTs = Date.now();
                         hasCompletedInitialSync = true;
-                        updateSyncIndicator('synced');
+                        if (pendingLocalTaskWrites.size || pendingLocalProjectWrites.size) {
+                            updateSyncIndicator('syncing', `Đang chờ gửi ${pendingLocalTaskWrites.size + pendingLocalProjectWrites.size} thay đổi...`);
+                        } else {
+                            updateSyncIndicator('synced');
+                        }
                     };
 
-                    const unsubProjects = onSnapshot(roCol('projects'), { includeMetadataChanges: true }, (snap) => {
+                    const unsubProjects = onSnapshot(roCol('projects', listenerSiteId), { includeMetadataChanges: true }, (snap) => {
+                        if (listenerGeneration !== siteSyncGeneration || listenerSiteId !== currentSiteId) return;
                         const isServer = !snap.metadata.fromCache;
                         if (isServer) onRealtimeHealthy();
                         if (isServer || snap.size > 0) {
                             applyProjectsSnapshot(snap, isServer);
                         }
                     }, (err) => {
+                        if (listenerGeneration !== siteSyncGeneration || listenerSiteId !== currentSiteId) return;
                         console.warn('projects sync error:', err?.message || err);
                         lastFirestoreError = formatCleanSyncError(err);
                         if (isFatalFirestoreAssertionError(err)) {
@@ -7298,13 +7515,15 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                         scheduleRealtimeReconnect('projects');
                     });
 
-                    const unsubTasks = onSnapshot(roCol('tasks'), { includeMetadataChanges: true }, (snap) => {
+                    const unsubTasks = onSnapshot(roCol('tasks', listenerSiteId), { includeMetadataChanges: true }, (snap) => {
+                        if (listenerGeneration !== siteSyncGeneration || listenerSiteId !== currentSiteId) return;
                         const isServer = !snap.metadata.fromCache;
                         if (isServer) onRealtimeHealthy();
                         if (isServer || snap.size > 0) {
                             applyTasksSnapshot(snap, isServer);
                         }
                     }, (err) => {
+                        if (listenerGeneration !== siteSyncGeneration || listenerSiteId !== currentSiteId) return;
                         console.warn('tasks sync error:', err?.message || err);
                         lastFirestoreError = formatCleanSyncError(err);
                         if (isFatalFirestoreAssertionError(err)) {
@@ -7314,7 +7533,8 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                         scheduleRealtimeReconnect('tasks');
                     });
 
-                    const unsubLogs = onSnapshot(roCol('activity_logs'), (snap) => {
+                    const unsubLogs = onSnapshot(roCol('activity_logs', listenerSiteId), (snap) => {
+                        if (listenerGeneration !== siteSyncGeneration || listenerSiteId !== currentSiteId) return;
                         applyLogsSnapshot(snap);
                     }, (err) => console.warn('activity_logs sync notice:', err));
 
@@ -7419,6 +7639,8 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
             (db ? enableNetwork(db).catch(() => {}) : Promise.resolve()).finally(() => {
                 initFirestoreRealtimeSync(true);
+                flushPendingLocalProjectWrites();
+                flushPendingLocalTaskWrites();
                 syncRoomOpsFromServer(false, { silent: false });
             });
         });
@@ -7952,15 +8174,17 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             syncStickyHeaderOffset();
             syncPropertyUIControls();
             hydrateRoomOpsFromLocalCache();
+            restorePendingLocalTaskWrites();
+            restorePendingLocalProjectWrites();
             loadPropertyConfigFromFirestore();
             populateStaffDropdowns();
             switchRole('staff');
-            if (state.projects.some(p => p.targetType !== 'RAILING')) {
-                syncAllWingsRoomLayout(false);
-            }
+            // Do not rewrite room layouts at startup: they must only change after an explicit user action.
             updateAdminDashboard();
             loadAdminCredentials();
             initFirestoreRealtimeSync();
+            flushPendingLocalProjectWrites();
+            flushPendingLocalTaskWrites();
             lucide.createIcons();
 
             // ==================== NHẬN ĐỒNG BỘ NHÂN VIÊN & ĐĂNG NHẬP TỪ TASKMANA ====================
@@ -7997,6 +8221,16 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                     const nextSiteId = String(msg.siteId).trim() || DEFAULT_SITE_ID;
                     const nextSiteName = msg.siteName || nextSiteId;
                     const siteChanged = nextSiteId !== currentSiteId;
+                    if (siteChanged) {
+                        saveRoomOpsLocalCache();
+                        persistPendingLocalTaskWrites(currentSiteId);
+                        persistPendingLocalProjectWrites(currentSiteId);
+                        siteSyncGeneration++;
+                        firestoreUnsubscribers.forEach(unsub => { try { unsub(); } catch (_) {} });
+                        firestoreUnsubscribers = [];
+                        activeListenersSiteId = '';
+                        realtimeHealthy = false;
+                    }
                     currentSiteId = nextSiteId;
                     currentSiteName = nextSiteName;
                     if (siteChanged) {
@@ -8008,8 +8242,16 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                         state.staffFloorFilter = 'ALL';
                         state.pickerWingFilter = 'ALL';
                         hasCompletedInitialSync = false;
+                        lastServerSyncTs = 0;
+                        hydrateRoomOpsFromLocalCache();
+                        restorePendingLocalTaskWrites();
+                        restorePendingLocalProjectWrites();
+                        updateAdminDashboard();
+                        renderStaffView();
                         loadPropertyConfigFromFirestore(msg.siteConfig || null);
                         initFirestoreRealtimeSync(true);
+                        flushPendingLocalProjectWrites();
+                        flushPendingLocalTaskWrites();
                     } else if (msg.siteConfig && !loadPropertyConfigLocalCache()) {
                         loadPropertyConfigFromFirestore(msg.siteConfig);
                     } else {
