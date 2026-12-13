@@ -975,6 +975,18 @@
                         </div>
                     </div>
 
+                    <!-- Numbered room-axis selector; groups matching room positions through floors. -->
+                    <div id="roomAxisQuickSelect" class="rounded-xl border border-violet-200 bg-violet-50/70 p-3 space-y-2">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                            <div>
+                                <div class="text-xs font-bold text-violet-900">Chọn phòng theo trục <span id="roomAxisCountLabel" class="ml-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] text-violet-800">0 trục</span></div>
+                                <p class="text-[10px] text-violet-800/80 mt-1">Một trục gom các phòng cùng hai chữ số cuối trong cùng khu qua các tầng (ví dụ 101, 201, 301, 401).</p>
+                            </div>
+                            <span class="text-[10px] font-medium text-violet-700">Bấm nút trục để chọn / bỏ chọn nhóm phòng</span>
+                        </div>
+                        <div id="roomAxisButtons" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5 max-h-36 overflow-y-auto p-0.5"></div>
+                    </div>
+
                     <!-- Railing Category Quick Select (Shown only in RAILING mode) -->
                     <div id="railingCategoryQuickBar" class="hidden flex-wrap items-center gap-1.5 pt-2 border-t border-gray-200/60">
                         <span class="text-[11px] font-bold text-gray-500 mr-1">Chọn nhanh nhóm lan can:</span>
@@ -5035,9 +5047,9 @@
                         };
                         return `
                             <div class="bg-white rounded-2xl p-3 border border-gray-200 space-y-2">
-                                <div class="flex items-center justify-between">
+                                <div class="flex items-center justify-between gap-2">
                                     <span class="font-bold text-xs text-gray-900">Tầng ${floor} (${rooms.length}P)</span>
-                                    <button type="button" onclick="toggleSelectWingFloor('${wing}', ${floor})" class="text-[11px] font-semibold text-blue-600 hover:underline">+/- Chọn Tầng ${floor}</button>
+                                    <button type="button" onclick="toggleSelectWingFloor('${wing}', ${floor})" class="text-[10px] font-semibold text-blue-600 hover:underline px-1">± Chọn cả tầng</button>
                                 </div>
                                 <div class="grid grid-cols-11 gap-1.5">
                                     <div class="col-span-5 grid grid-cols-2 gap-1">${oddLeft.map(renderBtn).join('')}</div>
@@ -5051,15 +5063,16 @@
 
                 return `
                     <div class="space-y-3 bg-gray-100/70 p-3 rounded-2xl border border-gray-200/80">
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-2">
                             <h4 class="font-extrabold text-sm text-gray-900">${wing}</h4>
-                            <button type="button" onclick="toggleSelectEntireWing('${wing}')" class="text-xs font-semibold text-blue-600 hover:underline">Đảo chọn cả khu</button>
+                            <button type="button" onclick="toggleSelectEntireWing('${wing}')" class="text-xs font-semibold text-blue-600 hover:underline px-1">Đảo chọn cả khu</button>
                         </div>
                         ${floorsHtml}
                     </div>
                 `;
             }).join('');
 
+            renderRoomAxisPicker();
             updateCustomSelectionCounter();
         }
 
@@ -5111,10 +5124,64 @@
             renderInteractivePickerMap();
         }
 
+        function buildRoomAxisGroups() {
+            const groups = new Map();
+            const wingOrder = getActiveWings();
+            ALL_ROOMS.forEach(room => {
+                const suffixMatch = String(room.id || '').match(/(\d{2})$/);
+                if (!suffixMatch) return;
+                const suffix = suffixMatch[1];
+                const key = `${room.wing}::${suffix}`;
+                if (!groups.has(key)) groups.set(key, { wing: room.wing, suffix, rooms: [] });
+                groups.get(key).rooms.push(String(room.id));
+            });
+            return Array.from(groups.values())
+                .map(group => ({ ...group, rooms: Array.from(new Set(group.rooms)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) }))
+                .sort((a, b) => {
+                    const wingDiff = wingOrder.indexOf(a.wing) - wingOrder.indexOf(b.wing);
+                    return wingDiff || Number(a.suffix) - Number(b.suffix);
+                });
+        }
+
+        function renderRoomAxisPicker() {
+            const wrap = document.getElementById('roomAxisQuickSelect');
+            const buttons = document.getElementById('roomAxisButtons');
+            const countLabel = document.getElementById('roomAxisCountLabel');
+            if (!wrap || !buttons) return;
+            const isRoomProject = state.projectFormTargetType !== 'RAILING';
+            wrap.classList.toggle('hidden', !isRoomProject);
+            if (!isRoomProject) return;
+
+            const groups = buildRoomAxisGroups();
+            if (countLabel) countLabel.textContent = `${groups.length} trục`;
+            buttons.innerHTML = groups.map((group, index) => {
+                const selectedCount = group.rooms.filter(id => state.customSelectedUnits.has(id)).length;
+                const isSelected = selectedCount === group.rooms.length && group.rooms.length > 0;
+                const isPartial = selectedCount > 0 && !isSelected;
+                const style = isSelected
+                    ? 'bg-violet-700 text-white border-violet-800'
+                    : (isPartial ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-white text-gray-700 border-violet-200 hover:bg-violet-100');
+                const roomSummary = group.rooms.join(', ');
+                return `<button type="button" onclick="toggleSelectRoomAxisByIndex(${index})" title="${group.wing} • Phòng: ${roomSummary}" class="rounded-lg border px-2 py-1.5 text-left transition ${style}"><span class="block text-[10px] font-extrabold">Trục ${String(index + 1).padStart(2, '0')} <span class="font-semibold opacity-80">(${group.wing} · ${group.suffix})</span></span><span class="block text-[9px] ${isSelected ? 'text-violet-100' : 'text-gray-500'}">${group.rooms.length} phòng${isPartial ? ` · đã chọn ${selectedCount}` : ''}</span></button>`;
+            }).join('') || '<p class="col-span-full py-2 text-center text-[11px] text-gray-500">Chưa có phòng để tạo trục.</p>';
+        }
+
+        function toggleSelectRoomAxisByIndex(index) {
+            if (state.projectFormTargetType === 'RAILING') return;
+            const group = buildRoomAxisGroups()[Number(index)];
+            if (!group) return;
+            const allSelected = group.rooms.every(id => state.customSelectedUnits.has(id));
+            group.rooms.forEach(id => {
+                if (allSelected) state.customSelectedUnits.delete(id);
+                else state.customSelectedUnits.add(id);
+            });
+            renderInteractivePickerMap();
+        }
+
         function toggleSelectWingFloor(wing, floor) {
             const list = state.projectFormTargetType === 'RAILING'
                 ? ALL_RAILINGS.filter(r => r.wing === wing && r.floor === floor).map(r => r.id)
-                : REAL_HOTEL_DATA[wing][floor];
+                : (REAL_HOTEL_DATA[wing]?.[floor] || []);
             const allSelected = list.every(id => state.customSelectedUnits.has(id));
             list.forEach(id => {
                 if (allSelected) state.customSelectedUnits.delete(id);
