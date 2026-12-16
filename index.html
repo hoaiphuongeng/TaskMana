@@ -1284,6 +1284,15 @@
                             <i class="fa-solid fa-file-excel"></i>
                             <span class="hidden sm:inline">Xuất CSV</span>
                         </button>
+                        <button type="button" onclick="downloadFullSystemBackup()" class="admin-only hidden px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-2xl shadow-sm transition-all active:scale-95 flex items-center space-x-1.5" title="Sao lưu toàn bộ dữ liệu và cấu hình hệ thống">
+                            <i class="fa-solid fa-cloud-arrow-down"></i>
+                            <span class="hidden sm:inline">Sao lưu</span>
+                        </button>
+                        <button type="button" onclick="document.getElementById('full-system-restore-input').click()" class="admin-only hidden px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-2xl shadow-sm transition-all active:scale-95 flex items-center space-x-1.5" title="Khôi phục toàn bộ từ file sao lưu JSON">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            <span class="hidden sm:inline">Khôi phục</span>
+                        </button>
+                        <input id="full-system-restore-input" type="file" accept="application/json,.json" class="hidden" onchange="restoreFullSystemBackup(event)">
                         <button type="button" id="btn-staff-logout-header" onclick="handleLogout()" title="Đăng xuất" class="staff-only hidden p-2 rounded-xl border border-rose-300/80 bg-rose-50/90 hover:bg-rose-100 text-rose-600 text-xs font-bold transition-all shadow-2xs active:scale-95 cursor-pointer">
                             <i class="fa-solid fa-power-off text-xs"></i>
                         </button>
@@ -10282,6 +10291,143 @@ return;
             a.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+        // ==================== SAO LƯU / KHÔI PHỤC TOÀN HỆ THỐNG ====================
+        const FULL_SYSTEM_BACKUP_VERSION = 1;
+        const FULL_SYSTEM_BACKUP_COLLECTIONS = ['users', 'tasks', 'schedules', 'app_settings', 'logs', 'push_notifications'];
+
+        function serializeBackupValue(value) {
+            if (value === null || value === undefined) return value;
+            if (typeof firebase !== 'undefined' && firebase.firestore && firebase.firestore.Timestamp && value instanceof firebase.firestore.Timestamp) {
+                return { $type: 'firestore-timestamp', seconds: value.seconds, nanoseconds: value.nanoseconds };
+            }
+            if (value instanceof Date) return { $type: 'date', value: value.toISOString() };
+            if (Array.isArray(value)) return value.map(serializeBackupValue);
+            if (typeof value === 'object') {
+                const output = {};
+                Object.keys(value).forEach(key => { if (value[key] !== undefined) output[key] = serializeBackupValue(value[key]); });
+                return output;
+            }
+            return value;
+        }
+
+        function deserializeBackupValue(value) {
+            if (Array.isArray(value)) return value.map(deserializeBackupValue);
+            if (!value || typeof value !== 'object') return value;
+            if (value.$type === 'firestore-timestamp' && firebase.firestore.Timestamp) {
+                return new firebase.firestore.Timestamp(Number(value.seconds), Number(value.nanoseconds || 0));
+            }
+            if (value.$type === 'date') return new Date(value.value);
+            const output = {};
+            Object.keys(value).forEach(key => { output[key] = deserializeBackupValue(value[key]); });
+            return output;
+        }
+
+        function isFullSystemBackupAdmin() {
+            return typeof isUserAdmin === 'function' && isUserAdmin();
+        }
+
+        async function downloadFullSystemBackup() {
+            if (!isFullSystemBackupAdmin()) {
+                showPushBannerToast('Chỉ quản trị viên mới có thể sao lưu toàn hệ thống.', true);
+                return;
+            }
+            const button = document.querySelector('[onclick="downloadFullSystemBackup()"]');
+            if (button) button.disabled = true;
+            try {
+                showPushBannerToast('Đang tạo bản sao lưu toàn hệ thống...');
+                const collections = {};
+                for (const collectionName of FULL_SYSTEM_BACKUP_COLLECTIONS) {
+                    const snapshot = await db.collection(collectionName).get();
+                    collections[collectionName] = snapshot.docs.map(doc => ({ id: doc.id, data: serializeBackupValue(doc.data()) }));
+                }
+                const localStorageData = {};
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (key && key.startsWith('tm_')) localStorageData[key] = localStorage.getItem(key);
+                }
+                const backup = {
+                    backupType: 'taskmana-full-system',
+                    backupVersion: FULL_SYSTEM_BACKUP_VERSION,
+                    createdAt: new Date().toISOString(),
+                    projectId: firebaseConfig.projectId,
+                    collections,
+                    localStorage: localStorageData
+                };
+                const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `Taskmana_Backup_${new Date().toISOString().replace(/[T:]/g, '-').slice(0, 19)}.json`;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                const total = Object.values(collections).reduce((sum, rows) => sum + rows.length, 0);
+                showPushBannerToast(`Đã sao lưu thành công ${total} tài liệu Firestore và các thiết lập cục bộ.`);
+            } catch (error) {
+                console.error('Lỗi sao lưu toàn hệ thống:', error);
+                showPushBannerToast(`Sao lưu thất bại: ${error.message || error}`, true);
+            } finally {
+                if (button) button.disabled = false;
+            }
+        }
+
+        function restoreFullSystemBackup(event) {
+            const input = event && event.target;
+            const file = input && input.files && input.files[0];
+            if (!file) return;
+            if (!isFullSystemBackupAdmin()) {
+                showPushBannerToast('Chỉ quản trị viên mới có thể khôi phục toàn hệ thống.', true);
+                input.value = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = async function() {
+                try {
+                    const backup = JSON.parse(reader.result);
+                    if (!backup || backup.backupType !== 'taskmana-full-system' || backup.backupVersion !== FULL_SYSTEM_BACKUP_VERSION || !backup.collections || typeof backup.collections !== 'object') {
+                        throw new Error('File không đúng định dạng backup Taskmana hoặc phiên bản không được hỗ trợ.');
+                    }
+                    if (backup.projectId && firebaseConfig.projectId && backup.projectId !== firebaseConfig.projectId) {
+                        throw new Error(`Backup thuộc Firebase project khác (${backup.projectId}), không thể khôi phục vào project hiện tại.`);
+                    }
+                    const counts = FULL_SYSTEM_BACKUP_COLLECTIONS.map(name => `${name}: ${(backup.collections[name] || []).length}`).join(', ');
+                    const warning = 'KHÔI PHỤC TOÀN HỆ THỐNG\n\nThao tác này sẽ ghi đè các tài liệu hiện có trong các collection được backup và xóa những tài liệu không có trong file. Dữ liệu localStorage tm_* cũng sẽ được thay thế.\n\n' + `Ngày backup: ${backup.createdAt || 'không rõ'}\n${counts}\n\nHãy chắc chắn bạn đã chọn đúng file. Tiếp tục?`;
+                    if (!confirm(warning)) return;
+                    showPushBannerToast('Đang khôi phục dữ liệu, vui lòng không đóng trang...');
+                    for (const collectionName of FULL_SYSTEM_BACKUP_COLLECTIONS) {
+                        const rows = Array.isArray(backup.collections[collectionName]) ? backup.collections[collectionName] : [];
+                        const existing = await db.collection(collectionName).get();
+                        const backupIds = new Set(rows.filter(row => row && row.id).map(row => String(row.id)));
+                        const operations = [];
+                        existing.docs.forEach(doc => { if (!backupIds.has(doc.id)) operations.push({ type: 'delete', ref: doc.ref }); });
+                        rows.forEach(row => {
+                            if (!row || !row.id || !row.data || typeof row.data !== 'object') throw new Error(`Tài liệu không hợp lệ trong collection ${collectionName}.`);
+                            operations.push({ type: 'set', ref: db.collection(collectionName).doc(String(row.id)), data: deserializeBackupValue(row.data) });
+                        });
+                        for (let i = 0; i < operations.length; i += 400) {
+                            const batch = db.batch();
+                            operations.slice(i, i + 400).forEach(operation => operation.type === 'delete' ? batch.delete(operation.ref) : batch.set(operation.ref, operation.data));
+                            await batch.commit();
+                        }
+                    }
+                    if (backup.localStorage && typeof backup.localStorage === 'object') {
+                        Object.keys(localStorage).forEach(key => { if (key && key.startsWith('tm_')) localStorage.removeItem(key); });
+                        Object.keys(backup.localStorage).forEach(key => { if (key.startsWith('tm_') && typeof backup.localStorage[key] === 'string') localStorage.setItem(key, backup.localStorage[key]); });
+                    }
+                    showPushBannerToast('Khôi phục thành công. Ứng dụng sẽ tải lại để đồng bộ dữ liệu mới.');
+                    setTimeout(() => window.location.reload(), 1200);
+                } catch (error) {
+                    console.error('Lỗi khôi phục toàn hệ thống:', error);
+                    showPushBannerToast(`Khôi phục thất bại: ${error.message || error}`, true);
+                } finally {
+                    input.value = '';
+                }
+            };
+            reader.onerror = function() { showPushBannerToast('Không thể đọc file backup.', true); input.value = ''; };
+            reader.readAsText(file, 'utf-8');
+        }
 
         function escapeHtml(str) {
             if (str === null || str === undefined) return '';
