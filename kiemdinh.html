@@ -393,19 +393,14 @@
 
         // ==================== TRẠNG THÁI & DANH MỤC ====================
         const STORAGE_KEY = 'hotetech_inspections_module_v1';
-        const DEFAULT_SITE_ID = 'furama';
-        let currentSiteId = new URLSearchParams(window.location.search).get('site') || DEFAULT_SITE_ID;
-        let currentSiteName = currentSiteId === DEFAULT_SITE_ID ? 'Furama' : currentSiteId;
+        const ROOMOPS_PROPERTY_NAME = 'Furama';
         let kdFirestoreUnsub = null;
 
         function getKdStorageKey() {
-            return currentSiteId === DEFAULT_SITE_ID ? STORAGE_KEY : `${STORAGE_KEY}__${currentSiteId}`;
+            return STORAGE_KEY;
         }
         function kdCol() {
-            if (!db) return null;
-            return currentSiteId === DEFAULT_SITE_ID
-                ? db.collection('equipment_inspections')
-                : db.collection('sites').doc(currentSiteId).collection('equipment_inspections');
+            return db ? db.collection('equipment_inspections') : null;
         }
         const isEmbeddedInTaskmana = (window.self !== window.top) || new URLSearchParams(window.location.search).get('embedded') === '1';
 
@@ -544,7 +539,6 @@
 
         let kdIsCloudLoading = false;
         let kdRealtimeHealthy = false;
-        let kdActiveSiteId = '';
         let kdLastServerSyncTs = 0;
         let kdLastResumeTs = 0;
         let kdResyncInFlight = false;
@@ -654,12 +648,11 @@
                 setKdSyncPill('offline', 'Offline');
                 return;
             }
-            if (!forceReset && typeof kdFirestoreUnsub === 'function' && kdActiveSiteId === currentSiteId && kdRealtimeHealthy) {
+            if (!forceReset && typeof kdFirestoreUnsub === 'function' && true && kdRealtimeHealthy) {
                 return;
             }
 
             const startWatch = () => {
-                kdActiveSiteId = currentSiteId;
                 kdIsCloudLoading = inspections.length === 0;
                 if (kdIsCloudLoading) setKdSyncPill('syncing', 'Đang đồng bộ...');
                 renderInspections();
@@ -714,7 +707,7 @@
             const now = Date.now();
             if (now - kdLastResumeTs < 4000) return;
             kdLastResumeTs = now;
-            if (!kdRealtimeHealthy || typeof kdFirestoreUnsub !== 'function' || kdActiveSiteId !== currentSiteId) {
+            if (!kdRealtimeHealthy || typeof kdFirestoreUnsub !== 'function' || false) {
                 (db ? db.enableNetwork().catch(() => {}) : Promise.resolve()).finally(() => {
                     initFirestoreSync(true);
                     syncKiemDinhFromServer(false, { silent: true });
@@ -1190,23 +1183,12 @@
             toastTimer = setTimeout(() => box.classList.add('opacity-0', 'translate-y-3'), 3200);
         }
 
-        // ==================== CẦU NỐI ĐỒNG BỘ TỪ TASKMANA ====================
+        // ==================== CẦU NỐI ĐỒNG BỘ NGƯỜI DÙNG TỪ TASKMANA ====================
         if (isEmbeddedInTaskmana) {
             window.addEventListener('message', (event) => {
                 const msg = event.data;
                 if (!msg) return;
                 if (msg.type === 'TASKMANA_SYNC_AUTH') {
-                    if (msg.siteId) {
-                        const nextSiteId = String(msg.siteId).trim() || DEFAULT_SITE_ID;
-                        const nextSiteName = msg.siteName || nextSiteId;
-                        const siteChanged = nextSiteId !== currentSiteId;
-                        currentSiteId = nextSiteId;
-                        currentSiteName = nextSiteName;
-                        if (siteChanged) {
-                            inspections = loadLocal();
-                            initFirestoreSync();
-                        }
-                    }
                     if (Array.isArray(msg.users) && msg.users.length > 0) {
                         staffList = msg.users;
                     }
