@@ -1013,7 +1013,62 @@
             background: rgba(23, 30, 48, 0.96);
             border-color: rgba(255, 255, 255, 0.12);
         }
+        .tm-sync-indicator {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem;
+            min-height: 2rem;
+            padding: 0.35rem 0.55rem;
+            border: 1px solid transparent;
+            border-radius: 0.7rem;
+            font-size: 0.68rem;
+            font-weight: 800;
+            white-space: nowrap;
+            transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+        }
+        .tm-sync-idle {
+            color: #64748b;
+            background: rgba(241, 245, 249, 0.8);
+            border-color: rgba(148, 163, 184, 0.28);
+        }
+        .tm-sync-syncing {
+            color: #4f46e5;
+            background: rgba(238, 242, 255, 0.9);
+            border-color: rgba(129, 140, 248, 0.4);
+        }
+        .tm-sync-synced {
+            color: #047857;
+            background: rgba(236, 253, 245, 0.9);
+            border-color: rgba(52, 211, 153, 0.4);
+        }
+        .tm-sync-offline {
+            color: #b45309;
+            background: rgba(255, 251, 235, 0.92);
+            border-color: rgba(251, 191, 36, 0.5);
+        }
+        .tm-sync-error {
+            color: #be123c;
+            background: rgba(255, 241, 242, 0.92);
+            border-color: rgba(251, 113, 133, 0.5);
+        }
+        .tm-sync-syncing i {
+            animation: tmSyncPulse 1.1s ease-in-out infinite;
+        }
+        @keyframes tmSyncPulse {
+            0%, 100% { opacity: 0.45; transform: scale(0.92); }
+            50% { opacity: 1; transform: scale(1.08); }
+        }
+        html.dark .tm-sync-idle { color: #cbd5e1; background: rgba(51, 65, 85, 0.65); border-color: rgba(148, 163, 184, 0.25); }
+        html.dark .tm-sync-syncing { color: #c7d2fe; background: rgba(49, 46, 129, 0.45); border-color: rgba(129, 140, 248, 0.45); }
+        html.dark .tm-sync-synced { color: #a7f3d0; background: rgba(6, 78, 59, 0.45); border-color: rgba(52, 211, 153, 0.45); }
+        html.dark .tm-sync-offline { color: #fde68a; background: rgba(120, 53, 15, 0.45); border-color: rgba(251, 191, 36, 0.45); }
+        html.dark .tm-sync-error { color: #fecdd3; background: rgba(136, 19, 55, 0.45); border-color: rgba(251, 113, 133, 0.45); }
         @media (max-width: 639px) {
+            .tm-sync-indicator {
+                width: 2rem;
+                padding-inline: 0;
+            }
             #header-settings-menu {
                 right: 0.5rem;
                 left: 0.5rem;
@@ -1188,6 +1243,10 @@
                         <h2 id="page-title" class="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">Dashboard Tổng Quan</h2>
                     </div>
                     <div class="flex items-center space-x-2 sm:space-x-3">
+                        <span id="firestore-sync-indicator" class="tm-sync-indicator tm-sync-idle" role="status" aria-live="polite" title="Đang chờ đồng bộ Firestore">
+                            <i id="firestore-sync-icon" class="fa-solid fa-cloud text-[11px]"></i>
+                            <span id="firestore-sync-label" class="hidden lg:inline">Firestore</span>
+                        </span>
                         <button type="button" id="header-settings-toggle" onclick="toggleHeaderSettings(event)" aria-expanded="false" title="Mở cài đặt và công cụ" class="tm-settings-toggle px-2.5 py-1.5 rounded-xl border border-slate-300/80 bg-white/85 hover:bg-white text-slate-700 text-xs font-bold transition-all shadow-2xs flex items-center space-x-1.5 active:scale-95 cursor-pointer">
                             <i class="fa-solid fa-sliders text-indigo-600 text-[11px]"></i>
                             <span class="hidden sm:inline text-[11px]">Cài đặt</span>
@@ -4400,6 +4459,30 @@ let firestoreUnsubscribers = [];
         let _tmLastTasksServerSyncTs = 0;
         let _tmResyncInFlight = false;
 
+        function updateFirestoreSyncIndicator(state = 'idle', detail = '') {
+            const indicator = document.getElementById('firestore-sync-indicator');
+            const icon = document.getElementById('firestore-sync-icon');
+            const label = document.getElementById('firestore-sync-label');
+            if (!indicator || !icon) return;
+
+            const states = {
+                idle: { icon: 'fa-solid fa-cloud', label: 'Firestore', title: 'Đang chờ đồng bộ Firestore' },
+                syncing: { icon: 'fa-solid fa-arrows-rotate', label: 'Đang đồng bộ', title: 'Firestore đang đồng bộ dữ liệu' },
+                synced: { icon: 'fa-solid fa-cloud-check', label: 'Đã đồng bộ', title: 'Firestore đã đồng bộ thành công' },
+                offline: { icon: 'fa-solid fa-cloud-slash', label: 'Ngoại tuyến', title: 'Không có mạng — dữ liệu sẽ đồng bộ khi kết nối lại' },
+                error: { icon: 'fa-solid fa-triangle-exclamation', label: 'Lỗi đồng bộ', title: detail || 'Firestore gặp lỗi đồng bộ' }
+            };
+            const current = states[states[state] ? state : 'idle'];
+            indicator.className = `tm-sync-indicator tm-sync-${states[state] ? state : 'idle'}`;
+            icon.className = current.icon + ' text-[11px]';
+            if (label) label.textContent = current.label;
+            indicator.title = detail ? `${current.title}: ${detail}` : current.title;
+        }
+
+        window.addEventListener('offline', () => updateFirestoreSyncIndicator('offline'));
+        window.addEventListener('online', () => updateFirestoreSyncIndicator('syncing'));
+        updateFirestoreSyncIndicator(navigator.onLine ? 'idle' : 'offline');
+
         function updateContextualActionButtons(tab) {
             const configMap = {
                 dashboard: { searchLabel: 'Tìm Task', searchTitle: 'Tìm công việc nhanh (Ctrl+K)', addTitle: 'Giao việc mới' },
@@ -4625,6 +4708,7 @@ let firestoreUnsubscribers = [];
             // Không được tạo hai target Firestore trước khi lượt đầu hoàn tất.
             if (firestoreUnsubscribers.length > 0 || isFirestoreListenerInitInFlight) return;
             isFirestoreListenerInitInFlight = true;
+            updateFirestoreSyncIndicator(navigator.onLine ? 'syncing' : 'offline');
 
             try {
                 await Promise.race([
@@ -4636,6 +4720,7 @@ let firestoreUnsubscribers = [];
             forceReconnectFirestore();
 
             const unsubUsers = db.collection("users").onSnapshot({ includeMetadataChanges: true }, snapshot => {
+                updateFirestoreSyncIndicator(navigator.onLine ? 'synced' : 'offline');
                 const nextUsers = [];
                 snapshot.forEach(doc => {
                     const data = doc.data() || {};
@@ -4705,6 +4790,7 @@ let firestoreUnsubscribers = [];
                 hideLoading();
             }, err => {
                 console.error("Lỗi đồng bộ users Firestore:", err.code, err.message);
+                updateFirestoreSyncIndicator(navigator.onLine ? 'error' : 'offline', err.message);
                 if (typeof showPushBannerToast === 'function') {
                     showPushBannerToast("Lỗi đồng bộ dữ liệu nhân sự: " + err.message, true);
                 }
@@ -4719,6 +4805,7 @@ let firestoreUnsubscribers = [];
             });
 
             const unsubTasks = db.collection("tasks").onSnapshot({ includeMetadataChanges: true }, snapshot => {
+                updateFirestoreSyncIndicator(navigator.onLine ? 'synced' : 'offline');
                 const nextTasks = [];
                 const isFromServer = !snapshot.metadata.fromCache;
                 snapshot.docChanges().forEach(change => {
@@ -4812,6 +4899,7 @@ let firestoreUnsubscribers = [];
                 renderDashboard();
             }, err => {
                 console.error("Lỗi đồng bộ tasks Firestore:", err.code, err.message);
+                updateFirestoreSyncIndicator(navigator.onLine ? 'error' : 'offline', err.message);
                 if (typeof showPushBannerToast === 'function') {
                     showPushBannerToast("Lỗi đồng bộ công việc: " + err.message, true);
                 }
@@ -4819,6 +4907,7 @@ let firestoreUnsubscribers = [];
             });
 
             const unsubSchedules = db.collection("schedules").onSnapshot({ includeMetadataChanges: true }, snapshot => {
+                updateFirestoreSyncIndicator(navigator.onLine ? 'synced' : 'offline');
                 if (snapshot.metadata.fromCache && snapshot.empty && Object.keys(cloudSchedules).length > 0) {
                     return;
                 }
@@ -4829,6 +4918,7 @@ let firestoreUnsubscribers = [];
                 renderShiftStatistics();
             }, err => {
                 console.error("Lỗi đồng bộ schedules Firestore:", err.code, err.message);
+                updateFirestoreSyncIndicator(navigator.onLine ? 'error' : 'offline', err.message);
             });
 
             const unsubWebTool = db.collection("app_settings").doc("embedded_web_tool").onSnapshot(doc => {
@@ -4873,6 +4963,7 @@ let firestoreUnsubscribers = [];
 
             firestoreUnsubscribers.push(unsubUsers, unsubTasks, unsubSchedules, unsubWebTool, unsubWebsites);
             isFirestoreListenerInitInFlight = false;
+            updateFirestoreSyncIndicator(navigator.onLine ? 'synced' : 'offline');
         }
 
         function debounce(func, wait) {
