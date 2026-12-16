@@ -1166,14 +1166,15 @@
                 <div id="settingsTab_backup" class="hidden space-y-4">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2.5">
-                            <h4 class="font-bold text-xs text-emerald-950">Sao lưu toàn bộ dữ liệu (.JSON)</h4>
-                            <p class="text-[11px] text-emerald-800">Tải toàn bộ dự án, tiến độ phòng & lan can về máy tính/điện thoại.</p>
+                            <h4 class="font-bold text-xs text-emerald-950">Sao lưu toàn hệ thống (.JSON)</h4>
+                            <p class="text-[11px] text-emerald-800">Bao gồm Firestore, tài khoản, dự án, tiến độ, log, cấu hình và layout đã lưu trên thiết bị.</p>
                             <button type="button" onclick="downloadBackupJSON()" class="w-full py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs">Tải Bản Sao Lưu (.JSON)</button>
                         </div>
                         <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-4 space-y-2.5">
-                            <h4 class="font-bold text-xs text-blue-950">Phục hồi từ tệp (.JSON)</h4>
+                            <h4 class="font-bold text-xs text-blue-950">Phục hồi toàn hệ thống</h4>
                             <input type="file" id="restoreFileInput" accept=".json" class="block w-full text-[11px] text-gray-600">
-                            <button type="button" onclick="handleRestoreBackupJSON()" class="w-full py-2 rounded-xl bg-blue-600 text-white font-bold text-xs">Khôi Phục Dữ Liệu</button>
+                            <p class="text-[10px] text-amber-800">Thao tác sẽ ghi đè và xóa dữ liệu hiện có theo bản sao lưu.</p>
+                            <button type="button" onclick="handleRestoreBackupJSON()" class="w-full py-2 rounded-xl bg-blue-600 text-white font-bold text-xs">Khôi Phục Toàn Hệ Thống</button>
                         </div>
                     </div>
                 </div>
@@ -6101,63 +6102,117 @@
             showToast(`Xin chào ${member.name}!`);
         }
 
-        function downloadBackupJSON() {
-            const payload = {
-                version: '2.0',
-                exportedAt: new Date().toISOString(),
-                projects: state.projects,
-                tasks: state.tasks,
-                staffMembers: state.staffMembers,
-                activityLogs: state.activityLogs
-            };
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `RoomOps_Backup_${new Date().toISOString().slice(0, 10)}.json`;
-            a.click();
-            showToast('Đã tải tệp sao lưu JSON thành công!');
+        const ROOMOPS_BACKUP_VERSION = 3;
+        const ROOMOPS_BACKUP_COLLECTIONS = ['projects', 'tasks', 'staff_members', 'activity_logs', 'system_settings', 'site_settings'];
+
+        function roomOpsBackupIsAdmin() {
+            return state.adminAuthenticated === true && state.currentRole === 'admin';
+        }
+
+        function roomOpsSerialize(value) {
+            if (value === null || value === undefined) return value;
+            if (Array.isArray(value)) return value.map(roomOpsSerialize);
+            if (typeof value === 'object') {
+                const output = {};
+                Object.keys(value).forEach(key => { if (value[key] !== undefined) output[key] = roomOpsSerialize(value[key]); });
+                return output;
+            }
+            return value;
+        }
+
+        async function roomOpsReadBackupCollections() {
+            const collections = {};
+            if (!db) throw new Error('Firestore chưa kết nối; không thể tạo backup toàn hệ thống.');
+            for (const collectionName of ROOMOPS_BACKUP_COLLECTIONS) {
+                const snapshot = await getDocs(roCol(collectionName));
+                collections[collectionName] = snapshot.docs.map(item => ({ id: item.id, data: roomOpsSerialize(item.data()) }));
+            }
+            return collections;
+        }
+
+        function roomOpsReadLocalStorage() {
+            const result = {};
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && (key.startsWith('roomops_') || key.startsWith('tm_'))) result[key] = localStorage.getItem(key);
+            }
+            return result;
+        }
+
+        async function downloadBackupJSON() {
+            if (!roomOpsBackupIsAdmin()) { showToast('Chỉ Admin chính mới được sao lưu toàn hệ thống!', 'error'); return; }
+            try {
+                showToast('Đang tạo bản sao lưu toàn hệ thống...');
+                const collections = await roomOpsReadBackupCollections();
+                const payload = {
+                    backupType: 'roomops-full-system',
+                    version: ROOMOPS_BACKUP_VERSION,
+                    exportedAt: new Date().toISOString(),
+                    projectId: firebaseConfig.projectId,
+                    collections,
+                    localStorage: roomOpsReadLocalStorage()
+                };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `RoomOps_Full_Backup_${new Date().toISOString().replace(/[T:]/g, '-').slice(0, 19)}.json`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                const total = Object.values(collections).reduce((sum, rows) => sum + rows.length, 0);
+                showToast(`Đã sao lưu ${total} tài liệu Firestore và dữ liệu cục bộ.`);
+            } catch (err) {
+                console.error('Lỗi tạo backup RoomOps:', err);
+                showToast('Sao lưu thất bại: ' + (err.message || err), 'error');
+            }
+        }
+
+        async function roomOpsRestoreCollection(collectionName, rows) {
+            const current = await getDocs(roCol(collectionName));
+            const incoming = Array.isArray(rows) ? rows : [];
+            const incomingIds = new Set(incoming.filter(row => row && row.id).map(row => String(row.id)));
+            const operations = [];
+            current.docs.forEach(item => { if (!incomingIds.has(item.id)) operations.push({ type: 'delete', ref: item.ref }); });
+            incoming.forEach(row => {
+                if (!row || !row.id || !row.data || typeof row.data !== 'object') throw new Error(`Tài liệu không hợp lệ trong ${collectionName}.`);
+                operations.push({ type: 'set', ref: roDoc(collectionName, row.id), data: row.data });
+            });
+            for (let i = 0; i < operations.length; i += 400) {
+                const batch = writeBatch(db);
+                operations.slice(i, i + 400).forEach(operation => operation.type === 'delete' ? batch.delete(operation.ref) : batch.set(operation.ref, operation.data));
+                await batch.commit();
+            }
         }
 
         async function handleRestoreBackupJSON() {
+            if (!roomOpsBackupIsAdmin()) { showToast('Chỉ Admin chính mới được khôi phục toàn hệ thống!', 'error'); return; }
             const input = document.getElementById('restoreFileInput');
-            if (!input.files || !input.files[0]) {
-                showToast('Vui lòng chọn tệp JSON cần khôi phục!', 'error');
-                return;
-            }
-            const text = await input.files[0].text();
-            const data = JSON.parse(text);
-            if (data.projects) state.projects = data.projects;
-            if (data.tasks) state.tasks = data.tasks;
-            if (data.staffMembers) state.staffMembers = data.staffMembers;
-            if (data.activityLogs) state.activityLogs = data.activityLogs;
-            updateAdminDashboard();
-            renderStaffView();
-            if (db) {
-                updateSyncIndicator('syncing');
-                try {
-                    for (const p of (state.projects || [])) {
-                        if (p && p.id) await setDoc(roDoc('projects', p.id), p, { merge: true });
-                    }
-                    const taskEntries = Object.entries(state.tasks || {});
-                    for (let i = 0; i < taskEntries.length; i += 400) {
-                        const batch = writeBatch(db);
-                        taskEntries.slice(i, i + 400).forEach(([k, v]) => {
-                            if (v) batch.set(roDoc('tasks', k), v, { merge: true });
-                        });
-                        await batch.commit();
-                    }
-                    updateSyncIndicator('synced');
-                    showToast('Đã khôi phục và đồng bộ toàn bộ dữ liệu lên Firestore!');
-                    return;
-                } catch (err) {
-                    console.error('Lỗi đồng bộ dữ liệu khôi phục:', err);
-                    updateSyncIndicator('error');
-                    showToast('Đã nạp cục bộ nhưng chưa đồng bộ hết lên Firestore: ' + (err.message || err), 'error');
-                    return;
+            if (!input.files || !input.files[0]) { showToast('Vui lòng chọn tệp JSON cần khôi phục!', 'error'); return; }
+            try {
+                const data = JSON.parse(await input.files[0].text());
+                if (!data || data.backupType !== 'roomops-full-system' || data.version !== ROOMOPS_BACKUP_VERSION || !data.collections) throw new Error('File không đúng định dạng backup RoomOps hoặc không được hỗ trợ.');
+                if (data.projectId && data.projectId !== firebaseConfig.projectId) throw new Error('File backup thuộc Firebase project khác.');
+                const countText = ROOMOPS_BACKUP_COLLECTIONS.map(name => `${name}: ${(data.collections[name] || []).length}`).join(', ');
+                if (!confirm('KHÔI PHỤC TOÀN HỆ THỐNG\n\nThao tác sẽ ghi đè dữ liệu trong Firestore và xóa các tài liệu không có trong file backup. Các key localStorage roomops_* và tm_* cũng sẽ được thay thế.\n\n' + countText + '\n\nTiếp tục?')) return;
+                if (!db) throw new Error('Firestore chưa kết nối.');
+                updateSyncIndicator('syncing', 'Đang khôi phục toàn hệ thống...');
+                for (const collectionName of ROOMOPS_BACKUP_COLLECTIONS) await roomOpsRestoreCollection(collectionName, data.collections[collectionName]);
+                if (data.localStorage && typeof data.localStorage === 'object') {
+                    Object.keys(localStorage).forEach(key => { if (key.startsWith('roomops_') || key.startsWith('tm_')) localStorage.removeItem(key); });
+                    Object.keys(data.localStorage).forEach(key => { if ((key.startsWith('roomops_') || key.startsWith('tm_')) && typeof data.localStorage[key] === 'string') localStorage.setItem(key, data.localStorage[key]); });
                 }
+                updateSyncIndicator('synced', 'Đã khôi phục Firestore');
+                showToast('Đã khôi phục toàn hệ thống. Ứng dụng sẽ tải lại để đồng bộ dữ liệu mới.');
+                setTimeout(() => window.location.reload(), 1200);
+            } catch (err) {
+                console.error('Lỗi khôi phục RoomOps:', err);
+                updateSyncIndicator('error', 'Khôi phục thất bại');
+                showToast('Khôi phục thất bại: ' + (err.message || err), 'error');
+            } finally {
+                input.value = '';
             }
-            showToast('Đã khôi phục dữ liệu thành công!');
         }
 
         function openExportReportModal() {
