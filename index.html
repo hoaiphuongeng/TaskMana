@@ -749,6 +749,292 @@
             opacity: 0.45;
             transform: scale(0.97);
         }
+
+        /* ==================== COMPACT TOP BAR / TOOLBAR ==================== */
+        #main-header {
+            min-height: 3.25rem;
+            padding: 0.45rem 0.75rem;
+            gap: 0.75rem;
+            background: rgba(255, 255, 255, 0.78);
+            backdrop-filter: blur(22px) saturate(150%);
+            -webkit-backdrop-filter: blur(22px) saturate(150%);
+        }
+        #main-header > div:first-child,
+        #main-header > div:last-child {
+            min-width: 0;
+        }
+        #main-header > div:last-child {
+            gap: 0.35rem;
+            flex-wrap: nowrap;
+        }
+        #main-header button {
+            min-height: 2rem;
+            border-radius: 0.7rem;
+            white-space: nowrap;
+        }
+        #main-header #btn-sidebar-toggle {
+            padding: 0.38rem 0.55rem;
+            border-radius: 0.7rem;
+        }
+        #main-header #btn-sidebar-toggle i {
+            font-size: 0.82rem;
+        }
+        #main-header #btn-admin-task-search,
+        #main-header #btn-enable-push-header,
+        #main-header #btn-toggle-theme,
+        #main-header #btn-toggle-autohide,
+        #main-header #btn-staff-logout-header {
+            padding: 0.38rem 0.55rem;
+            border-radius: 0.7rem;
+            box-shadow: none;
+        }
+        #main-header #btn-admin-task-search span,
+        #main-header #btn-enable-push-header span,
+        #main-header #btn-toggle-theme span,
+        #main-header #btn-toggle-autohide span {
+            line-height: 1;
+        }
+        #main-header > div:first-child > img {
+            width: 1.75rem;
+            height: 1.75rem;
+            border-radius: 0.6rem;
+        }
+        #main-header #page-title {
+            font-size: 0.9rem;
+            line-height: 1.15;
+        }
+        #main-header #current-time-display {
+            font-size: 0.68rem;
+            white-space: nowrap;
+        }
+
+        /* Toolbar/card headers: giảm khoảng trống nhưng vẫn giữ phân nhóm rõ ràng */
+        #main-scroll-container .ios-card > .flex.items-center.justify-between,
+        #main-scroll-container .ios-card > [class~="sm:flex-row"][class~="sm:items-center"].justify-between {
+            gap: 0.65rem;
+        }
+        #main-scroll-container .ios-card .flex.flex-wrap.items-center.gap-2 {
+            gap: 0.35rem;
+        }
+        #main-scroll-container .ios-card .flex.flex-wrap.items-center.gap-2 > * {
+            min-height: 2rem;
+        }
+
+        /* Dock điều hướng: thấp hơn, ít khoảng trống hơn, vẫn giữ vùng chạm đủ lớn */
+        #staff-stardock {
+            padding: 0.35rem 0.45rem max(0.35rem, env(safe-area-inset-bottom));
+            gap: 0.15rem;
+            border-radius: 1.25rem;
+        }
+        #staff-stardock .stardock-btn {
+            min-width: 3.35rem;
+            padding: 0.15rem 0.25rem;
+            gap: 0;
+        }
+        #staff-stardock .stardock-icon-box {
+            width: 2.15rem;
+            height: 2.15rem;
+            border-radius: 0.75rem;
+            font-size: 0.9rem;
+        }
+        #staff-stardock .stardock-label {
+            margin-top: 0.15rem;
+            font-size: 0.56rem;
+            line-height: 1;
+        }
+        #staff-stardock .stardock-active-dot {
+            width: 4px;
+            height: 4px;
+            margin-top: 1px;
+        }
+
+        @media (min-width: 640px) {
+            #main-header {
+                padding-inline: 1rem;
+            }
+            #main-header > div:last-child {
+                gap: 0.45rem;
+            }
+            #staff-stardock {
+                padding-inline: 0.65rem;
+                gap: 0.3rem;
+            }
+            #staff-stardock .stardock-btn {
+                min-width: 4rem;
+            }
+            #staff-stardock .stardock-icon-box {
+                width: 2.45rem;
+                height: 2.45rem;
+            }
+        }
+
+        @media (max-width: 639px) {
+            #main-header {
+                padding-top: max(0.35rem, env(safe-area-inset-top));
+                padding-bottom: 0.35rem;
+            }
+            #main-header > div:first-child {
+                gap: 0.4rem;
+            }
+            #main-header > div:last-child {
+                flex-shrink: 0;
+            }
+            #main-header #btn-admin-task-search,
+            #main-header #btn-enable-push-header,
+            #main-header #btn-toggle-theme,
+            #main-header #btn-toggle-autohide {
+                width: 2rem;
+                justify-content: center;
+                padding-inline: 0.35rem;
+            }
+            #main-header #btn-admin-task-search span,
+            #main-header #btn-enable-push-header span,
+            #main-header #btn-toggle-theme span,
+            #main-header #btn-toggle-autohide span,
+            #main-header #btn-admin-task-search kbd {
+                display: none;
+            }
+            #main-header #btn-sidebar-toggle {
+                width: 2rem;
+                padding-inline: 0;
+            }
+            #main-header #btn-sidebar-toggle span {
+                display: none;
+            }
+            #main-header > div:first-child > img {
+                display: none;
+            }
+            #main-header #page-title {
+                max-width: 8.5rem;
+                font-size: 0.82rem;
+            }
+            #main-header > div:last-child > .h-4 {
+                display: none;
+            }
+            #main-header #btn-staff-logout-header {
+                width: 2rem;
+                padding-inline: 0;
+                justify-content: center;
+            }
+            #staff-stardock {
+                max-width: calc(100vw - 0.75rem);
+                overflow-x: auto;
+                scrollbar-width: none;
+            }
+            #staff-stardock::-webkit-scrollbar {
+                display: none;
+            }
+        }
+
+        html.dark #main-header {
+            background: rgba(18, 24, 38, 0.88) !important;
+        }
+
+        /* ==================== UNIFIED TASK FILTER TOOLBAR ==================== */
+        #tasks-unified-toolbar {
+            background: rgba(255, 255, 255, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 1rem;
+            box-shadow: 0 5px 18px rgba(15, 23, 42, 0.045);
+        }
+        #tasks-unified-toolbar .tasks-filter-row {
+            min-width: 0;
+        }
+        #tasks-unified-toolbar .tasks-filter-row + .tasks-filter-row {
+            border-top: 1px solid rgba(148, 163, 184, 0.18);
+            padding-top: 0.35rem;
+        }
+        #tasks-unified-toolbar .tasks-filter-row > .flex {
+            min-width: 0;
+        }
+        #tasks-unified-toolbar button,
+        #tasks-unified-toolbar input {
+            min-height: 2rem;
+        }
+        @media (min-width: 1024px) {
+            #tasks-unified-toolbar {
+                flex-direction: row;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.4rem 0.5rem;
+            }
+            #tasks-unified-toolbar > .tasks-filter-row,
+            #tasks-unified-toolbar > .tasks-filter-row > .flex {
+                display: contents;
+            }
+            #tasks-unified-toolbar .tasks-filter-row + .tasks-filter-row {
+                border-top: 0;
+                padding-top: 0;
+            }
+            #tasks-unified-toolbar .tasks-filter-row > button {
+                margin-left: auto;
+            }
+            #tasks-unified-toolbar .tasks-filter-row > .flex > .relative.flex-1 {
+                flex: 1 1 12rem;
+                min-width: 10rem;
+            }
+        }
+        html.dark #tasks-unified-toolbar {
+            background: rgba(23, 30, 48, 0.78);
+            border-color: rgba(255, 255, 255, 0.09);
+        }
+
+        /* ==================== TOP BAR SETTINGS MENU ==================== */
+        #header-settings-menu {
+            position: absolute;
+            top: calc(100% + 0.45rem);
+            right: 0.75rem;
+            z-index: 80;
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.45rem;
+            max-width: calc(100vw - 1.5rem);
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            border-radius: 0.9rem;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(22px) saturate(160%);
+            -webkit-backdrop-filter: blur(22px) saturate(160%);
+            box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14);
+        }
+        #header-settings-menu.hidden {
+            display: none;
+        }
+        #header-settings-menu > .h-4 {
+            margin-inline: 0.1rem;
+        }
+        #header-settings-toggle[aria-expanded="true"] .tm-settings-chevron {
+            transform: rotate(180deg);
+        }
+        .tm-settings-chevron {
+            transition: transform 0.2s ease;
+        }
+        html.dark #header-settings-menu {
+            background: rgba(23, 30, 48, 0.96);
+            border-color: rgba(255, 255, 255, 0.12);
+        }
+        @media (max-width: 639px) {
+            #header-settings-menu {
+                right: 0.5rem;
+                left: 0.5rem;
+                justify-content: space-between;
+                gap: 0.2rem;
+                padding: 0.35rem;
+            }
+            #header-settings-menu > button {
+                flex: 1 1 0;
+                width: auto !important;
+            }
+            #header-settings-menu > button > span,
+            #header-settings-menu > button > kbd,
+            #header-settings-menu > button > .hidden {
+                display: none !important;
+            }
+            #header-settings-menu > .h-4,
+            #header-settings-menu > #current-time-display {
+                display: none;
+            }
+        }
     </style>
 </head>
 <body class="h-full text-slate-900 antialiased flex flex-col overflow-hidden bg-[#f2f2f7]">
@@ -902,6 +1188,12 @@
                         <h2 id="page-title" class="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">Dashboard Tổng Quan</h2>
                     </div>
                     <div class="flex items-center space-x-2 sm:space-x-3">
+                        <button type="button" id="header-settings-toggle" onclick="toggleHeaderSettings(event)" aria-expanded="false" title="Mở cài đặt và công cụ" class="tm-settings-toggle px-2.5 py-1.5 rounded-xl border border-slate-300/80 bg-white/85 hover:bg-white text-slate-700 text-xs font-bold transition-all shadow-2xs flex items-center space-x-1.5 active:scale-95 cursor-pointer">
+                            <i class="fa-solid fa-sliders text-indigo-600 text-[11px]"></i>
+                            <span class="hidden sm:inline text-[11px]">Cài đặt</span>
+                            <i class="fa-solid fa-chevron-down text-[9px] tm-settings-chevron"></i>
+                        </button>
+                        <div id="header-settings-menu" class="tm-settings-menu hidden" role="menu" aria-label="Cài đặt và công cụ">
                         <!-- Nút Kính lúp trong suốt tìm kiếm task nhanh (Admin Quick Search) -->
                         <button type="button" onclick="handleContextualSearch()" id="btn-admin-task-search" class="admin-only hidden px-2.5 py-1.5 rounded-xl border border-white/50 dark:border-white/10 bg-white/20 hover:bg-white/40 dark:bg-slate-800/20 dark:hover:bg-slate-700/40 backdrop-blur-md text-slate-800 dark:text-slate-100 text-xs font-bold transition-all shadow-2xs flex items-center space-x-1.5 active:scale-95 cursor-pointer" title="Tìm task công việc nhanh (Admin) [Phím tắt: Ctrl + K]">
                             <i class="fa-solid fa-magnifying-glass text-indigo-600 dark:text-indigo-400 text-xs"></i>
@@ -938,6 +1230,7 @@
                         </button>
                         <div class="h-4 w-px bg-slate-300 hidden md:block"></div>
                         <span id="current-time-display" class="text-xs font-bold text-slate-700 hidden md:inline"></span>
+                        </div>
                     </div>
                 </header>
 
@@ -1423,7 +1716,8 @@
 
                     <!-- TAB 2: TASKS -->
                     <div id="tab-content-tasks" class="tab-content space-y-4 sm:space-y-6 hidden">
-                        <div class="ios-card relative z-30 overflow-visible p-4 flex flex-col lg:flex-row items-center justify-between gap-3 sm:gap-4">
+                        <div id="tasks-unified-toolbar" class="ios-card relative z-30 overflow-visible p-3 sm:p-4 flex flex-col gap-2">
+                        <div class="tasks-filter-row relative z-30 overflow-visible flex flex-col lg:flex-row items-center justify-between gap-3 sm:gap-4">
                             <div class="flex flex-wrap items-center gap-2 sm:gap-3 w-full lg:w-auto">
                                 <div class="flex items-center space-x-1 bg-slate-300/60 dark:bg-slate-800 p-1 rounded-2xl overflow-x-auto max-w-full">
                                     <span class="text-xs font-bold text-slate-700 dark:text-slate-300 pl-2 pr-1 hidden sm:inline"><i class="fa-solid fa-eye"></i> Xem:</span>
@@ -1464,7 +1758,7 @@
                             </button>
                         </div>
 
-                        <div class="ios-card relative z-10 p-2.5 sm:p-3">
+                        <div class="tasks-filter-row relative z-20 p-0.5 sm:p-1">
                             <div class="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1">
                                 <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200 pl-2 pr-1 flex items-center space-x-1 whitespace-nowrap">
                                     <i class="fa-solid fa-filter text-indigo-600 dark:text-indigo-400"></i>
@@ -1497,7 +1791,7 @@
                             </div>
                         </div>
 
-                        <div class="ios-card relative z-10 p-2.5 sm:p-3">
+                        <div class="tasks-filter-row relative z-10 p-0.5 sm:p-1">
                             <div class="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1">
                                 <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200 pl-2 pr-1 flex items-center space-x-1 whitespace-nowrap">
                                     <i class="fa-solid fa-location-dot text-indigo-600 dark:text-indigo-400"></i>
@@ -1517,7 +1811,9 @@
                                     <span>Khu Vực Công Cộng</span>
                                     <span id="area-count-Khu Vực Công Cộng" class="px-1.5 py-0.2 bg-teal-600 text-white rounded-full text-[10px] font-black">0</span>
                                 </button>
-                            </div>
+                                </div>
+                        </div>
+
                         </div>
 
 
@@ -7358,6 +7654,27 @@ return;
                 })).catch(err => console.warn('notifyAdminTaskCompletedPush notice:', err));
             }
 }
+
+        // --- MENU CÀI ĐẶT GỘP CÁC CÔNG CỤ TRÊN TOP BAR ---
+        function toggleHeaderSettings(event) {
+            if (event) event.stopPropagation();
+            const menu = document.getElementById('header-settings-menu');
+            const toggle = document.getElementById('header-settings-toggle');
+            if (!menu || !toggle) return;
+            const shouldOpen = menu.classList.contains('hidden');
+            menu.classList.toggle('hidden', !shouldOpen);
+            toggle.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+        }
+
+        document.addEventListener('click', (event) => {
+            const menu = document.getElementById('header-settings-menu');
+            const toggle = document.getElementById('header-settings-toggle');
+            if (!menu || !toggle || menu.classList.contains('hidden')) return;
+            if (!event.target.closest('#header-settings-menu') && !event.target.closest('#header-settings-toggle')) {
+                menu.classList.add('hidden');
+                toggle.setAttribute('aria-expanded', 'false');
+            }
+        });
 
         // --- TÍNH NĂNG AUTOHIDE THANH MENUBAR / HEADER KHI CUỘN TRANG ---
         let isMenubarAutohideEnabled = localStorage.getItem('tm_autohide_menubar_v1') !== 'false';
