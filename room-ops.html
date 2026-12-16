@@ -1264,27 +1264,20 @@
             measurementId: "G-FZ1X869VM7"
         };
 
-        const DEFAULT_SITE_ID = 'furama';
-        let currentSiteId = new URLSearchParams(window.location.search).get('site') || DEFAULT_SITE_ID;
-        let currentSiteName = currentSiteId === DEFAULT_SITE_ID ? 'Furama' : currentSiteId;
+        // RoomOps is intentionally single-property: all data uses the root Firestore collections.
+        const ROOMOPS_PROPERTY_NAME = 'Furama';
 
-        function roCol(colName, siteId = currentSiteId) {
-            return siteId === DEFAULT_SITE_ID
-                ? collection(db, colName)
-                : collection(db, 'sites', siteId, colName);
+        function roCol(colName) {
+            return collection(db, colName);
         }
-        function roDoc(colName, docId, siteId = currentSiteId) {
-            return siteId === DEFAULT_SITE_ID
-                ? doc(db, colName, String(docId))
-                : doc(db, 'sites', siteId, colName, String(docId));
+        function roDoc(colName, docId) {
+            return doc(db, colName, String(docId));
         }
-        function roRestPath(colName, siteId = currentSiteId) {
-            return siteId === DEFAULT_SITE_ID
-                ? colName
-                : `sites/${siteId}/${colName}`;
+        function roRestPath(colName) {
+            return colName;
         }
-        function roLsKey(baseKey, siteId = currentSiteId) {
-            return siteId === DEFAULT_SITE_ID ? baseKey : `${baseKey}__${siteId}`;
+        function roLsKey(baseKey) {
+            return baseKey;
         }
 
         let db = null;
@@ -1336,7 +1329,7 @@
         }
 
         // ---------------------------------------------------------------------
-        // 1. DYNAMIC HOTEL ROOMS & ARCHITECTURAL RAILINGS (MULTI-SITE CONFIGURABLE)
+        // 1. DYNAMIC HOTEL ROOMS & ARCHITECTURAL RAILINGS
         // ---------------------------------------------------------------------
         const FURAMA_DEFAULT_PROPERTY_CONFIG = {
             wings: [
@@ -1632,7 +1625,7 @@
             const railSummary = rFloors.length ? `Lan can T${rFloors[0]}–T${rFloors[rFloors.length - 1]} (${totalRailings} đoạn)` : 'Không bật lan can';
 
             const headerSub = document.getElementById('headerPropertySubtitle');
-            if (headerSub) headerSub.textContent = `${currentSiteName} • ${totalRooms} Phòng & ${railSummary} • ${wingsLabel}`;
+            if (headerSub) headerSub.textContent = `${ROOMOPS_PROPERTY_NAME} • ${totalRooms} Phòng & ${railSummary} • ${wingsLabel}`;
             const adminSub = document.getElementById('adminPropertySubtitle');
             if (adminSub) adminSub.textContent = `Theo dõi tiến độ thực tế ${totalRooms} phòng & ${railSummary} (${wingsLabel})`;
 
@@ -1792,8 +1785,6 @@
         }
 
         async function loadPropertyConfigFromFirestore(fallbackConfig = null) {
-            const configSiteId = currentSiteId;
-            const configGeneration = siteSyncGeneration;
             const cached = loadPropertyConfigLocalCache();
             if (cached) {
                 applyPropertyConfig(cached, { refreshUI: true });
@@ -1805,8 +1796,7 @@
 
             if (!db) return;
             try {
-                const snap = await getDoc(roDoc('site_settings', 'property_config', configSiteId));
-                if (configGeneration !== siteSyncGeneration || configSiteId !== currentSiteId) return;
+                const snap = await getDoc(roDoc('system_settings', 'property_config'));
                 if (snap.exists()) {
                     const data = snap.data();
                     if (data && Array.isArray(data.wings) && data.wings.length > 0) {
@@ -1817,9 +1807,8 @@
                 } else if (fallbackConfig && Array.isArray(fallbackConfig.wings) && fallbackConfig.wings.length > 0) {
                     const normalized = normalizePropertyConfig(fallbackConfig);
                     try { localStorage.setItem(roLsKey('roomops_property_config_v1'), JSON.stringify(normalized)); } catch (e) {}
-                    await setDoc(roDoc('site_settings', 'property_config', configSiteId), normalized, { merge: true }).catch(() => {});
-                    if (configGeneration !== siteSyncGeneration || configSiteId !== currentSiteId) return;
-                    applyPropertyConfig(normalized, { refreshUI: true });
+                    await setDoc(roDoc('system_settings', 'property_config'), normalized, { merge: true }).catch(() => {});
+                        applyPropertyConfig(normalized, { refreshUI: true });
                 }
             } catch (err) {
                 console.warn('loadPropertyConfigFromFirestore notice:', err?.message || err);
@@ -5802,7 +5791,7 @@
             state.activityLogs.unshift(newLog);
             state.activityLogs = state.activityLogs.slice(0, 30);
             // Persist both the optimistic state and its outbox before any network request.
-            pendingLocalTaskWrites.set(key, { data: updatedTask, log: newLog, ts: nowTs, siteId: currentSiteId });
+            pendingLocalTaskWrites.set(key, { data: updatedTask, log: newLog, ts: nowTs });
             persistPendingLocalTaskWrites();
             saveRoomOpsLocalCache();
 
@@ -6820,9 +6809,8 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                     <div>
                         <div class="flex items-center gap-2">
                             <h3 class="text-sm sm:text-base font-extrabold leading-tight">Cấu Hình Số Phòng, Tầng & Lan Can</h3>
-                            <span id="propCfgSiteBadge" class="px-2 py-0.5 rounded-full bg-white/20 text-[11px] font-bold">Furama</span>
                         </div>
-                        <p class="text-[11px] text-blue-100 mt-0.5">Khai báo hoặc tinh chỉnh kiến trúc riêng cho cơ sở đang mở</p>
+                        <p class="text-[11px] text-blue-100 mt-0.5">Khai báo hoặc tinh chỉnh kiến trúc của công trình</p>
                     </div>
                 </div>
                 <button type="button" onclick="closePropertyConfigModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center cursor-pointer">
@@ -7206,7 +7194,6 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
 
         const pendingLocalTaskWrites = new Map();
         const pendingLocalProjectWrites = new Map();
-        const pendingProjectFlushSites = new Set();
         const RO_CACHE_KEYS = {
             projects: 'roomops_cache_projects_v1',
             tasks: 'roomops_cache_tasks_v1',
@@ -7214,17 +7201,13 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             pendingTaskWrites: 'roomops_pending_task_writes_v1',
             pendingProjectWrites: 'roomops_pending_project_writes_v1'
         };
-        const pendingTaskFlushSites = new Set();
         let pendingTaskRetryTimer = null;
         let firestoreUnsubscribers = [];
         let lastServerSyncTs = 0;
         let lastResumeTriggerTs = 0;
         let lastFirestoreError = '';
-        const resyncInFlightGenerations = new Set();
-        let siteSyncGeneration = 0;
         let hasCompletedInitialSync = false;
         let realtimeHealthy = false;
-        let activeListenersSiteId = '';
         let consecutiveSyncErrors = 0;
         let reconnectTimer = null;
         let syncInitInFlight = false;
@@ -7240,10 +7223,10 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             }
         }
 
-        function persistPendingLocalTaskWrites(siteId = currentSiteId) {
+        function persistPendingLocalTaskWrites() {
             try {
-                const entries = Array.from(pendingLocalTaskWrites.entries()).filter(([, entry]) => (entry.siteId || siteId) === siteId);
-                const storageKey = roLsKey(RO_CACHE_KEYS.pendingTaskWrites, siteId);
+                const entries = Array.from(pendingLocalTaskWrites.entries());
+                const storageKey = roLsKey(RO_CACHE_KEYS.pendingTaskWrites);
                 if (entries.length) {
                     localStorage.setItem(storageKey, JSON.stringify(entries));
                 } else {
@@ -7264,8 +7247,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 entries.forEach(([key, entry]) => {
                     if (!key || !entry?.data || !Number.isFinite(Number(entry.ts))) return;
                     const ts = Number(entry.ts);
-                    if (entry.siteId && entry.siteId !== currentSiteId) return;
-                    pendingLocalTaskWrites.set(String(key), { ...entry, siteId: currentSiteId, ts });
+                    pendingLocalTaskWrites.set(String(key), { ...entry, ts });
                     state.tasks[String(key)] = entry.data;
                     if (entry.log?.id && !state.activityLogs.some(log => log.id === entry.log.id)) {
                         state.activityLogs.unshift(entry.log);
@@ -7287,10 +7269,10 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             }, delayMs);
         }
 
-        function persistPendingLocalProjectWrites(siteId = currentSiteId) {
+        function persistPendingLocalProjectWrites() {
             try {
-                const entries = Array.from(pendingLocalProjectWrites.entries()).filter(([, entry]) => (entry.siteId || siteId) === siteId);
-                const storageKey = roLsKey(RO_CACHE_KEYS.pendingProjectWrites, siteId);
+                const entries = Array.from(pendingLocalProjectWrites.entries());
+                const storageKey = roLsKey(RO_CACHE_KEYS.pendingProjectWrites);
                 if (entries.length) localStorage.setItem(storageKey, JSON.stringify(entries));
                 else localStorage.removeItem(storageKey);
             } catch (e) {
@@ -7306,8 +7288,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 if (!Array.isArray(entries)) return;
                 entries.forEach(([id, entry]) => {
                     if (!id || !entry?.data || !Number.isFinite(Number(entry.ts))) return;
-                    if (entry.siteId && entry.siteId !== currentSiteId) return;
-                    const restored = { ...entry, siteId: currentSiteId, ts: Number(entry.ts) };
+                    const restored = { ...entry, ts: Number(entry.ts) };
                     pendingLocalProjectWrites.set(String(id), restored);
                     const index = state.projects.findIndex(project => String(project.id) === String(id));
                     if (index >= 0) state.projects[index] = restored.data;
@@ -7328,78 +7309,71 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 data: project,
                 cloudData,
                 ts,
-                siteId: currentSiteId
             });
             persistPendingLocalProjectWrites();
             saveRoomOpsLocalCache();
         }
 
         async function flushPendingLocalProjectWrites() {
-            const flushSiteId = currentSiteId;
-            if (!db || !navigator.onLine || pendingProjectFlushSites.has(flushSiteId) || pendingLocalProjectWrites.size === 0) return;
-            pendingProjectFlushSites.add(flushSiteId);
+            if (!db || !navigator.onLine || pendingLocalProjectWrites.size === 0) return;
             try {
                 for (const [id, entry] of Array.from(pendingLocalProjectWrites.entries())) {
-                    if ((entry.siteId || flushSiteId) !== flushSiteId || pendingLocalProjectWrites.get(id)?.ts !== entry.ts) continue;
-                    await setDoc(roDoc('projects', id, flushSiteId), entry.cloudData || entry.data, { merge: true });
-                    if (pendingLocalProjectWrites.get(id)?.ts === entry.ts && pendingLocalProjectWrites.get(id)?.siteId === flushSiteId) {
+                    if (pendingLocalProjectWrites.get(id)?.ts !== entry.ts) continue;
+                    await setDoc(roDoc('projects', id), entry.cloudData || entry.data, { merge: true });
+                    if (pendingLocalProjectWrites.get(id)?.ts === entry.ts && true) {
                         pendingLocalProjectWrites.delete(id);
-                        persistPendingLocalProjectWrites(flushSiteId);
+                        persistPendingLocalProjectWrites();
                     }
                 }
-                if (currentSiteId === flushSiteId && pendingLocalProjectWrites.size === 0 && pendingLocalTaskWrites.size === 0) {
+                if (true && pendingLocalProjectWrites.size === 0 && pendingLocalTaskWrites.size === 0) {
                     lastFirestoreError = '';
                     updateSyncIndicator('synced');
                 }
-                else if (currentSiteId === flushSiteId) schedulePendingTaskRetry();
+                else if (true) schedulePendingTaskRetry();
             } catch (err) {
                 lastFirestoreError = describeFirestoreError(err);
                 console.error('Đồng bộ lại dự án đang chờ thất bại:', err);
-                if (currentSiteId === flushSiteId) updateSyncIndicator('error', `Dự án chưa đồng bộ: ${lastFirestoreError}`);
+                if (true) updateSyncIndicator('error', `Dự án chưa đồng bộ: ${lastFirestoreError}`);
                 schedulePendingTaskRetry();
             } finally {
-                pendingProjectFlushSites.delete(flushSiteId);
                 if ((pendingLocalProjectWrites.size > 0 || pendingLocalTaskWrites.size > 0) && navigator.onLine) schedulePendingTaskRetry(1000);
             }
         }
 
         async function flushPendingLocalTaskWrites() {
-            const flushSiteId = currentSiteId;
-            if (!db || !navigator.onLine || pendingTaskFlushSites.has(flushSiteId) || pendingLocalTaskWrites.size === 0) return;
-            pendingTaskFlushSites.add(flushSiteId);
+            if (!db || !navigator.onLine || pendingLocalTaskWrites.size === 0) return;
             try {
                 for (const [key, entry] of Array.from(pendingLocalTaskWrites.entries())) {
-                    if ((entry.siteId || flushSiteId) !== flushSiteId || pendingLocalTaskWrites.get(key)?.ts !== entry.ts) continue;
+                    if (pendingLocalTaskWrites.get(key)?.ts !== entry.ts) continue;
                     const batch = writeBatch(db);
                     let hasBatchWrites = false;
                     if (!entry.taskSuperseded) {
-                        batch.set(roDoc('tasks', key, flushSiteId), entry.data, { merge: true });
+                        batch.set(roDoc('tasks', key), entry.data, { merge: true });
                         hasBatchWrites = true;
                     }
                     if (entry.log?.id) {
-                        batch.set(roDoc('activity_logs', entry.log.id, flushSiteId), entry.log, { merge: true });
+                        batch.set(roDoc('activity_logs', entry.log.id), entry.log, { merge: true });
                         hasBatchWrites = true;
                     }
                     if (hasBatchWrites) await batch.commit();
-                    // A newer edit or site switch may have replaced this queue entry while the write was in flight.
-                    if (pendingLocalTaskWrites.get(key)?.ts === entry.ts && pendingLocalTaskWrites.get(key)?.siteId === flushSiteId) {
+                    // A newer edit may have replaced this queue entry while the write was in flight.
+                    if (pendingLocalTaskWrites.get(key)?.ts === entry.ts && true) {
                         pendingLocalTaskWrites.delete(key);
-                        persistPendingLocalTaskWrites(flushSiteId);
+                        persistPendingLocalTaskWrites();
                     }
                 }
-                if (currentSiteId === flushSiteId && pendingLocalTaskWrites.size === 0 && pendingLocalProjectWrites.size === 0) {
+                if (true && pendingLocalTaskWrites.size === 0 && pendingLocalProjectWrites.size === 0) {
                     lastFirestoreError = '';
                     updateSyncIndicator('synced');
-                } else if (currentSiteId === flushSiteId) {
+                } else if (true) {
                     schedulePendingTaskRetry();
                 }
             } catch (err) {
                 lastFirestoreError = describeFirestoreError(err);
                 console.error('Đồng bộ lại các cập nhật đang chờ thất bại:', err);
-                if (currentSiteId === flushSiteId) updateSyncIndicator('error', `Cập nhật chưa đồng bộ: ${lastFirestoreError}`);
+                if (true) updateSyncIndicator('error', `Cập nhật chưa đồng bộ: ${lastFirestoreError}`);
                 schedulePendingTaskRetry();
             } finally {
-                pendingTaskFlushSites.delete(flushSiteId);
                 if (pendingLocalTaskWrites.size > 0 && navigator.onLine) schedulePendingTaskRetry(1000);
             }
         }
@@ -7459,14 +7433,14 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             return null;
         }
 
-        async function fetchCollectionViaRest(colName, timeoutMs = 15000, siteId = currentSiteId) {
+        async function fetchCollectionViaRest(colName, timeoutMs = 15000) {
             const docs = [];
             let pageToken = '';
             let guard = 0;
             while (true) {
                 guard++;
                 if (guard > 1000) throw new Error(`REST ${colName}: vượt giới hạn an toàn khi phân trang`);
-                const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/${roRestPath(colName, siteId)}?pageSize=300${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}&key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+                const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/${roRestPath(colName)}?pageSize=300${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}&key=${encodeURIComponent(firebaseConfig.apiKey)}`;
                 const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
                 const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
                 let res;
@@ -7524,7 +7498,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 if (badgeMob) { badgeMob.className = 'flex md:hidden items-center gap-1.5 bg-red-500/15 text-red-700 px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer active:scale-95 transition'; badgeMob.title = detail || 'Lỗi đồng bộ Firestore'; }
             } else {
                 if (dotDesk) dotDesk.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
-                if (textDesk) textDesk.textContent = detail || `Đã đồng bộ Firestore • ${currentSiteName}`;
+                if (textDesk) textDesk.textContent = detail || `Đã đồng bộ Firestore • ${ROOMOPS_PROPERTY_NAME}`;
                 if (dotMob) dotMob.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
                 if (textMob) textMob.textContent = 'Live Sync';
                 if (badgeMob) badgeMob.className = 'flex md:hidden items-center gap-1.5 bg-emerald-500/10 text-emerald-700 px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer active:scale-95 transition';
@@ -7671,12 +7645,8 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 return;
             }
             const now = Date.now();
-            const syncSiteId = currentSiteId;
-            const syncGeneration = siteSyncGeneration;
             if (!showNotify && (now - lastServerSyncTs < 5000)) return;
-            if (resyncInFlightGenerations.has(syncGeneration)) return;
 
-            resyncInFlightGenerations.add(syncGeneration);
             if (!silent || !hasCompletedInitialSync) {
                 updateSyncIndicator('syncing');
             }
@@ -7690,11 +7660,10 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                             new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
                         ]);
                         const [projSnap, tasksSnap, logsSnap] = await withTimeout(Promise.all([
-                            getDocsFromServer(roCol('projects', syncSiteId)),
-                            getDocsFromServer(roCol('tasks', syncSiteId)),
-                            getDocsFromServer(roCol('activity_logs', syncSiteId)).catch(() => null)
+                            getDocsFromServer(roCol('projects')),
+                            getDocsFromServer(roCol('tasks')),
+                            getDocsFromServer(roCol('activity_logs')).catch(() => null)
                         ]), 15000);
-                        if (syncGeneration !== siteSyncGeneration || syncSiteId !== currentSiteId) return;
                         applyProjectsSnapshot(projSnap, true);
                         applyTasksSnapshot(tasksSnap, true);
                         if (logsSnap) applyLogsSnapshot(logsSnap);
@@ -7707,11 +7676,10 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 // Fallback bằng REST API trực tiếp nếu SDK bị chặn/chậm trong iframe hoặc Wi-Fi nội bộ
                 if (!loadedViaSdk) {
                     const [projDocs, taskDocs, logDocs] = await Promise.all([
-                        fetchCollectionViaRest('projects', 15000, syncSiteId),
-                        fetchCollectionViaRest('tasks', 15000, syncSiteId),
-                        fetchCollectionViaRest('activity_logs', 15000, syncSiteId).catch(() => [])
+                        fetchCollectionViaRest('projects', 15000),
+                        fetchCollectionViaRest('tasks', 15000),
+                        fetchCollectionViaRest('activity_logs', 15000).catch(() => [])
                     ]);
-                    if (syncGeneration !== siteSyncGeneration || syncSiteId !== currentSiteId) return;
                     const projList = projDocs.map(d => ({ ...d.data, id: d.id }));
                     const taskMap = {};
                     taskDocs.forEach(d => {
@@ -7726,8 +7694,6 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                         renderAdminActivityFeed();
                     }
                 }
-
-                if (syncGeneration !== siteSyncGeneration || syncSiteId !== currentSiteId) return;
                 consecutiveSyncErrors = 0;
                 if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
                 lastServerSyncTs = Date.now();
@@ -7749,7 +7715,6 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 if (isFatalFirestoreAssertionError(err)) {
                     recoverFromFatalFirestoreAssertion();
                 }
-                if (syncGeneration !== siteSyncGeneration || syncSiteId !== currentSiteId) return;
                 if (showNotify || consecutiveSyncErrors >= 2 || !hasCompletedInitialSync) {
                     updateSyncIndicator('error', 'Mất đồng bộ • Bấm thử lại');
                     updateAdminDashboard();
@@ -7758,13 +7723,13 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                     // Lỗi thoáng qua lần đầu: tự thử lại sau 3.5 giây mà chưa nhấp nháy đỏ gây hoang mang
                     updateSyncIndicator('syncing', 'Đang kết nối lại...');
                     setTimeout(() => {
-                        if (navigator.onLine && !resyncInFlightGenerations.has(siteSyncGeneration)) {
+                        if (navigator.onLine) {
                             syncRoomOpsFromServer(false, { silent: false });
                         }
                     }, 3500);
                 }
             } finally {
-                resyncInFlightGenerations.delete(syncGeneration);
+    
             }
         }
 
@@ -7778,27 +7743,23 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 return;
             }
             if (syncInitInFlight) return;
-            if (!forceReset && firestoreUnsubscribers.length > 0 && activeListenersSiteId === currentSiteId && realtimeHealthy) {
+            if (!forceReset && firestoreUnsubscribers.length > 0 && realtimeHealthy) {
                 return;
             }
 
             syncInitInFlight = true;
             const setupListeners = () => {
                 try {
-                    const listenerSiteId = currentSiteId;
-                    const listenerGeneration = siteSyncGeneration;
                     if (firestoreUnsubscribers.length > 0) {
                         firestoreUnsubscribers.forEach(unsub => { try { unsub(); } catch (_) {} });
                         firestoreUnsubscribers = [];
                     }
-                    activeListenersSiteId = currentSiteId;
                     if (!hasCompletedInitialSync) {
                         updateSyncIndicator('syncing');
                     }
 
                     if (!isEmbeddedInTaskmana) {
-                        const unsubStaff = onSnapshot(roCol('staff_members', listenerSiteId), (snap) => {
-                            if (listenerGeneration !== siteSyncGeneration || listenerSiteId !== currentSiteId) return;
+                        const unsubStaff = onSnapshot(roCol('staff_members'), (snap) => {
                             const list = [];
                             snap.forEach(d => {
                                 const fallback = DEFAULT_STAFF_MEMBERS.find(s => s.id === d.id) || {};
@@ -7830,15 +7791,13 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                         }
                     };
 
-                    const unsubProjects = onSnapshot(roCol('projects', listenerSiteId), { includeMetadataChanges: true }, (snap) => {
-                        if (listenerGeneration !== siteSyncGeneration || listenerSiteId !== currentSiteId) return;
+                    const unsubProjects = onSnapshot(roCol('projects'), { includeMetadataChanges: true }, (snap) => {
                         const isServer = !snap.metadata.fromCache;
                         if (isServer) onRealtimeHealthy();
                         if (isServer || snap.size > 0) {
                             applyProjectsSnapshot(snap, isServer);
                         }
                     }, (err) => {
-                        if (listenerGeneration !== siteSyncGeneration || listenerSiteId !== currentSiteId) return;
                         console.warn('projects sync error:', err?.message || err);
                         lastFirestoreError = formatCleanSyncError(err);
                         if (isFatalFirestoreAssertionError(err)) {
@@ -7848,15 +7807,13 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                         scheduleRealtimeReconnect('projects');
                     });
 
-                    const unsubTasks = onSnapshot(roCol('tasks', listenerSiteId), { includeMetadataChanges: true }, (snap) => {
-                        if (listenerGeneration !== siteSyncGeneration || listenerSiteId !== currentSiteId) return;
+                    const unsubTasks = onSnapshot(roCol('tasks'), { includeMetadataChanges: true }, (snap) => {
                         const isServer = !snap.metadata.fromCache;
                         if (isServer) onRealtimeHealthy();
                         if (isServer || snap.size > 0) {
                             applyTasksSnapshot(snap, isServer);
                         }
                     }, (err) => {
-                        if (listenerGeneration !== siteSyncGeneration || listenerSiteId !== currentSiteId) return;
                         console.warn('tasks sync error:', err?.message || err);
                         lastFirestoreError = formatCleanSyncError(err);
                         if (isFatalFirestoreAssertionError(err)) {
@@ -7866,8 +7823,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                         scheduleRealtimeReconnect('tasks');
                     });
 
-                    const unsubLogs = onSnapshot(roCol('activity_logs', listenerSiteId), (snap) => {
-                        if (listenerGeneration !== siteSyncGeneration || listenerSiteId !== currentSiteId) return;
+                    const unsubLogs = onSnapshot(roCol('activity_logs'), (snap) => {
                         applyLogsSnapshot(snap);
                     }, (err) => console.warn('activity_logs sync notice:', err));
 
@@ -7948,7 +7904,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             }
 
             // Chỉ tạo lại listener khi thực sự bị mất kết nối hoặc đổi cơ sở; KHÔNG cắt listener đang khỏe!
-            if (firestoreUnsubscribers.length === 0 || !realtimeHealthy || activeListenersSiteId !== currentSiteId) {
+            if (firestoreUnsubscribers.length === 0 || !realtimeHealthy) {
                 (db ? enableNetwork(db).catch(() => {}) : Promise.resolve()).finally(() => {
                     initFirestoreRealtimeSync(true);
                     syncRoomOpsFromServer(false, { silent: true });
@@ -8231,8 +8187,6 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             const modal = document.getElementById('propertyConfigModal');
             if (!modal) return;
 
-            const siteBadge = document.getElementById('propCfgSiteBadge');
-            if (siteBadge) siteBadge.textContent = currentSiteName;
 
             const wingCountInp = document.getElementById('propCfgWingCount');
             const floorCountInp = document.getElementById('propCfgFloorCount');
@@ -8476,7 +8430,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
 
             applyPropertyConfig(finalCfg, { refreshUI: true });
             closePropertyConfigModal();
-            showToast(`Đã lưu cấu hình ${currentSiteName}: ${ALL_ROOMS.length} phòng, ${ALL_RAILINGS.length} đoạn lan can!`);
+            showToast(`Đã lưu cấu hình ${ROOMOPS_PROPERTY_NAME}: ${ALL_ROOMS.length} phòng, ${ALL_RAILINGS.length} đoạn lan can!`);
         }
 
         window.addEventListener('resize', syncStickyHeaderOffset);
@@ -8548,49 +8502,6 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                     return;
                 }
                 if (msg.type !== 'TASKMANA_SYNC_AUTH') return;
-
-                // 0. Đồng bộ cơ sở (Multi-Site) & sơ đồ Phòng/Tầng/Lan can từ Taskmana
-                if (msg.siteId) {
-                    const nextSiteId = String(msg.siteId).trim() || DEFAULT_SITE_ID;
-                    const nextSiteName = msg.siteName || nextSiteId;
-                    const siteChanged = nextSiteId !== currentSiteId;
-                    if (siteChanged) {
-                        saveRoomOpsLocalCache();
-                        persistPendingLocalTaskWrites(currentSiteId);
-                        persistPendingLocalProjectWrites(currentSiteId);
-                        siteSyncGeneration++;
-                        firestoreUnsubscribers.forEach(unsub => { try { unsub(); } catch (_) {} });
-                        firestoreUnsubscribers = [];
-                        activeListenersSiteId = '';
-                        realtimeHealthy = false;
-                    }
-                    currentSiteId = nextSiteId;
-                    currentSiteName = nextSiteName;
-                    if (siteChanged) {
-                        state.projects = [];
-                        state.tasks = {};
-                        state.activityLogs = [];
-                        state.staffSelectedProjectId = '';
-                        state.staffWingFilter = 'ALL';
-                        state.staffFloorFilter = 'ALL';
-                        state.pickerWingFilter = 'ALL';
-                        hasCompletedInitialSync = false;
-                        lastServerSyncTs = 0;
-                        hydrateRoomOpsFromLocalCache();
-                        restorePendingLocalTaskWrites();
-                        restorePendingLocalProjectWrites();
-                        updateAdminDashboard();
-                        renderStaffView();
-                        loadPropertyConfigFromFirestore(msg.siteConfig || null);
-                        initFirestoreRealtimeSync(true);
-                        flushPendingLocalProjectWrites();
-                        flushPendingLocalTaskWrites();
-                    } else if (msg.siteConfig && !loadPropertyConfigLocalCache()) {
-                        loadPropertyConfigFromFirestore(msg.siteConfig);
-                    } else {
-                        syncPropertyUIControls();
-                    }
-                }
 
                 // 1. Cập nhật danh sách nhân viên dùng chung từ Taskmana
                 if (Array.isArray(msg.users) && msg.users.length > 0) {
