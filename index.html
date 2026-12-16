@@ -4458,6 +4458,29 @@ let firestoreUnsubscribers = [];
         let _tmLastServerResyncTs = 0;
         let _tmLastTasksServerSyncTs = 0;
         let _tmResyncInFlight = false;
+        let _tmTargetRecoveryScheduled = false;
+
+        function isFirestoreDuplicateTargetError(err) {
+            const text = `${err?.code || ''} ${err?.message || err || ''}`.toLowerCase();
+            return text.includes('already-exists') || text.includes('target id already exists');
+        }
+
+        function scheduleFirestoreTargetRecovery() {
+            if (_tmTargetRecoveryScheduled) return;
+            _tmTargetRecoveryScheduled = true;
+            updateFirestoreSyncIndicator('syncing', 'Đang khôi phục kết nối Firestore');
+            setTimeout(() => {
+                _tmTargetRecoveryScheduled = false;
+                // Chỉ hủy các unsubscribe đã đăng ký từ chính trang này,
+                // sau đó tạo lại một bộ listener duy nhất.
+                firestoreUnsubscribers.forEach(unsub => {
+                    try { if (typeof unsub === 'function') unsub(); } catch (e) {}
+                });
+                firestoreUnsubscribers = [];
+                isFirestoreListenerInitInFlight = false;
+                initOptimizedListeners(false);
+            }, 350);
+        }
 
         function updateFirestoreSyncIndicator(state = 'idle', detail = '') {
             const indicator = document.getElementById('firestore-sync-indicator');
@@ -4583,6 +4606,12 @@ let firestoreUnsubscribers = [];
 
         function forceReconnectFirestore() {
             if (typeof db === 'undefined' || !db) return Promise.resolve();
+            // Firestore tự reconnect khi trình duyệt online trở lại. Gọi
+            // enableNetwork liên tục trong lúc onSnapshot đang chạy có thể
+            // tạo lại listen target và gây: already-exists Target ID already exists.
+            if (firestoreUnsubscribers.length > 0 || isFirestoreListenerInitInFlight) {
+                return Promise.resolve();
+            }
             return db.enableNetwork().catch(err => {
                 console.warn("Firestore enableNetwork notice:", err.message || err);
             });
@@ -4790,6 +4819,10 @@ let firestoreUnsubscribers = [];
                 hideLoading();
             }, err => {
                 console.error("Lỗi đồng bộ users Firestore:", err.code, err.message);
+                if (isFirestoreDuplicateTargetError(err)) {
+                    scheduleFirestoreTargetRecovery();
+                    return;
+                }
                 updateFirestoreSyncIndicator(navigator.onLine ? 'error' : 'offline', err.message);
                 if (typeof showPushBannerToast === 'function') {
                     showPushBannerToast("Lỗi đồng bộ dữ liệu nhân sự: " + err.message, true);
@@ -4899,6 +4932,10 @@ let firestoreUnsubscribers = [];
                 renderDashboard();
             }, err => {
                 console.error("Lỗi đồng bộ tasks Firestore:", err.code, err.message);
+                if (isFirestoreDuplicateTargetError(err)) {
+                    scheduleFirestoreTargetRecovery();
+                    return;
+                }
                 updateFirestoreSyncIndicator(navigator.onLine ? 'error' : 'offline', err.message);
                 if (typeof showPushBannerToast === 'function') {
                     showPushBannerToast("Lỗi đồng bộ công việc: " + err.message, true);
@@ -4918,6 +4955,10 @@ let firestoreUnsubscribers = [];
                 renderShiftStatistics();
             }, err => {
                 console.error("Lỗi đồng bộ schedules Firestore:", err.code, err.message);
+                if (isFirestoreDuplicateTargetError(err)) {
+                    scheduleFirestoreTargetRecovery();
+                    return;
+                }
                 updateFirestoreSyncIndicator(navigator.onLine ? 'error' : 'offline', err.message);
             });
 
