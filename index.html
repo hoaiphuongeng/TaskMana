@@ -4390,6 +4390,7 @@ return;
         }
 
 let firestoreUnsubscribers = [];
+        let isFirestoreListenerInitInFlight = false;
         let isTaskSyncInitialized = false;
         const appStartTime = Date.now();
         const initialTaskIds = new Set();
@@ -4620,21 +4621,17 @@ let firestoreUnsubscribers = [];
                 return;
             }
 
+            // Các event online/focus/visibility có thể gọi hàm gần như cùng lúc.
+            // Không được tạo hai target Firestore trước khi lượt đầu hoàn tất.
+            if (firestoreUnsubscribers.length > 0 || isFirestoreListenerInitInFlight) return;
+            isFirestoreListenerInitInFlight = true;
+
             try {
                 await Promise.race([
                     _tmPersistenceReadyPromise,
                     new Promise(resolve => setTimeout(resolve, 1500))
                 ]);
             } catch (e) {}
-
-            if (forceReset && firestoreUnsubscribers.length > 0) {
-                firestoreUnsubscribers.forEach(unsub => {
-                    try { if (typeof unsub === 'function') unsub(); } catch (e) {}
-                });
-                firestoreUnsubscribers = [];
-            }
-
-            if (firestoreUnsubscribers.length > 0) return;
 
             forceReconnectFirestore();
 
@@ -4875,6 +4872,7 @@ let firestoreUnsubscribers = [];
             });
 
             firestoreUnsubscribers.push(unsubUsers, unsubTasks, unsubSchedules, unsubWebTool, unsubWebsites);
+            isFirestoreListenerInitInFlight = false;
         }
 
         function debounce(func, wait) {
