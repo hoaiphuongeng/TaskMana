@@ -743,6 +743,15 @@
                         </button>
                     </div>
 
+                    <div id="axisViewModeToggle" class="hidden items-center gap-1 bg-violet-100/80 p-1 rounded-xl shrink-0">
+                        <button type="button" onclick="setAxisViewMode('AXIS')" id="btnAxisViewMode" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-violet-800 shadow-2xs" aria-pressed="true">
+                            <span class="inline-flex items-center gap-1"><i data-lucide="network" class="w-3.5 h-3.5"></i> Theo trục</span>
+                        </button>
+                        <button type="button" onclick="setAxisViewMode('ROOM')" id="btnRoomViewMode" class="px-2.5 py-1 rounded-lg text-xs font-medium text-violet-700" aria-pressed="false">
+                            <span class="inline-flex items-center gap-1"><i data-lucide="door-open" class="w-3.5 h-3.5"></i> Chi tiết phòng</span>
+                        </button>
+                    </div>
+
                     <!-- Layout Mode Switcher (for Room projects) -->
                     <div id="roomLayoutModeToggle" class="flex items-center bg-gray-100 p-1 rounded-xl shrink-0">
                         <button onclick="setRoomLayoutMode('CORRIDOR')" id="btnLayoutCorridor" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-gray-900 shadow-2xs">
@@ -1922,6 +1931,8 @@
             roomLayoutMode: 'CORRIDOR',
             roomLayoutArrangeMode: false,
             projectViewMode: 'LAYOUT',
+            axisViewMode: 'AXIS',
+            selectedAxisId: null,
             projectFormTargetType: 'ROOM',
             pickerWingFilter: 'ALL',
             customSelectedUnits: new Set(),
@@ -3977,6 +3988,35 @@
             renderStaffView();
         }
 
+        function setAxisViewMode(mode) {
+            state.axisViewMode = mode === 'ROOM' ? 'ROOM' : 'AXIS';
+            // Màn "Theo trục" chỉ hiển thị trục; số phòng chỉ xuất hiện khi xem chi tiết phòng (ROOM) hoặc khi bấm mở một trục.
+            if (state.axisViewMode === 'AXIS') state.selectedAxisId = null;
+            const axisBtn = document.getElementById('btnAxisViewMode');
+            const roomBtn = document.getElementById('btnRoomViewMode');
+            if (axisBtn && roomBtn) {
+                axisBtn.className = state.axisViewMode === 'AXIS'
+                    ? 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-violet-800 shadow-2xs'
+                    : 'px-2.5 py-1 rounded-lg text-xs font-medium text-violet-700';
+                roomBtn.className = state.axisViewMode === 'ROOM'
+                    ? 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-violet-800 shadow-2xs'
+                    : 'px-2.5 py-1 rounded-lg text-xs font-medium text-violet-700';
+                axisBtn.setAttribute('aria-pressed', String(state.axisViewMode === 'AXIS'));
+                roomBtn.setAttribute('aria-pressed', String(state.axisViewMode === 'ROOM'));
+            }
+            renderStaffView();
+        }
+
+        function openAxisDetail(axisId) {
+            state.selectedAxisId = axisId;
+            renderStaffView();
+        }
+
+        function closeAxisDetail() {
+            state.selectedAxisId = null;
+            renderStaffView();
+        }
+
         function escapeListHTML(value) {
             return String(value ?? '').replace(/[&<>"']/g, char => ({
                 '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -4014,27 +4054,76 @@
                 Issue: ['Sự cố', 'bg-red-50 text-red-700 border-red-200'],
                 Pending: ['Chưa làm', 'bg-gray-100 text-gray-600 border-gray-200']
             };
-            const listMode = state.projectViewMode === 'LIST';
+            const listMode = state.axisViewMode === 'ROOM';
+            const summary = calculateStats(proj.id);
+            const pct = summary.totalTasks ? Math.round(summary.done * 100 / summary.totalTasks) : 0;
+
+            // Chuẩn bị dữ liệu theo từng trục (chưa hiện số phòng ở cấp tổng quan)
+            const axisGroupsAll = (proj.targetRooms || []).flatMap(axisId => {
+                const axisMeta = AXIS_META_MAP[axisId] || getUnitMeta(axisId);
+                if (axisMeta?.unitType !== 'AXIS') return [];
+                const rooms = entries.filter(item => item.axisId === axisId);
+                const visibleRooms = visible.filter(item => item.axisId === axisId);
+                const counts = { Done: 0, In_Progress: 0, Issue: 0, Pending: 0 };
+                rooms.forEach(item => { const st = item.task.status || 'Pending'; counts[st] = (counts[st] || 0) + 1; });
+                return [{ axisId, axisMeta, rooms, visibleRooms, counts }];
+            }).filter(g => g.rooms.length).sort((a, b) => (a.axisMeta.axisNumber || 0) - (b.axisMeta.axisNumber || 0));
+            const selectedAxisId = (!listMode && state.selectedAxisId && axisGroupsAll.some(g => g.axisId === state.selectedAxisId))
+                ? state.selectedAxisId : null;
+            const showRooms = listMode || !!selectedAxisId;
+            const selectedGroup = selectedAxisId ? axisGroupsAll.find(g => g.axisId === selectedAxisId) : null;
+
             const renderRoom = item => {
                 const { axisMeta, roomId, roomMeta, task } = item;
                 const status = statusInfo[task.status] || statusInfo.Pending;
                 const detail = task.note ? escapeListHTML(task.note) : '<span class="italic text-gray-400">Chưa có ghi chú cập nhật.</span>';
                 return `<button type="button" onclick="openRoomModal('${escapeListHTML(roomId)}')" class="w-full rounded-2xl border border-gray-200 bg-white p-3 text-left shadow-2xs hover:border-violet-300 hover:shadow-sm transition"><div class="flex items-start justify-between gap-2"><div><div class="font-extrabold text-sm text-violet-800">Phòng ${escapeListHTML(roomId)}</div><div class="mt-0.5 text-[11px] text-gray-500">${escapeListHTML(axisMeta.shortCode)} · ${escapeListHTML(roomMeta?.wing || '')} · Tầng ${escapeListHTML(roomMeta?.floor || '')}</div></div><span class="shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold ${status[1]}">${status[0]}</span></div><p class="mt-2 text-xs text-gray-700 line-clamp-2">${detail}</p><div class="mt-2 text-[10px] text-gray-400">${task.updatedBy ? `Cập nhật bởi ${escapeListHTML(task.updatedBy)}` : 'Chưa có cập nhật'}${task.updatedAt ? ` · ${escapeListHTML(task.updatedAt)}` : ''}</div>${task.completedAtDate ? `<div class="mt-1 text-[10px] font-semibold text-emerald-700">Hoàn thành ngày: ${formatProjectUpdateDate(task.completedAtDate)}</div>` : ''}</button>`;
             };
-            const groups = getActiveWings().map(wing => {
-                const wingEntries = visible.filter(item => item.roomMeta?.wing === wing);
-                if (!wingEntries.length) return '';
-                const axisGroups = Array.from(new Set(wingEntries.map(item => item.axisId))).map(axisId => ({ axisId, axisMeta: wingEntries.find(item => item.axisId === axisId).axisMeta, rooms: wingEntries.filter(item => item.axisId === axisId) })).sort((a, b) => a.axisMeta.axisNumber - b.axisMeta.axisNumber);
-                const done = wingEntries.filter(item => item.task.status === 'Done').length;
-                const axisHTML = axisGroups.map(axis => listMode
-                    ? `<div class="rounded-2xl border border-violet-100 bg-violet-50/40 p-3"><div class="mb-2 text-xs font-extrabold text-violet-800">${escapeListHTML(axis.axisMeta.shortCode)} · ${axis.rooms.length} phòng</div><div class="grid grid-cols-1 gap-2.5">${axis.rooms.map(renderRoom).join('')}</div></div>`
-                    : `<div class="rounded-xl border border-violet-100 bg-violet-50/50 p-2"><div class="mb-1 text-[10px] font-extrabold text-violet-800">${escapeListHTML(axis.axisMeta.shortCode)}</div><div class="grid grid-cols-2 gap-1.5">${axis.rooms.map(item => { const st = item.task.status; const tone = st === 'Done' ? 'bg-emerald-500 border-emerald-600 text-white' : st === 'In_Progress' ? 'bg-amber-500 border-amber-600 text-white' : st === 'Issue' ? 'bg-red-500 border-red-600 text-white' : 'bg-white border-gray-200 text-gray-800 hover:border-violet-400'; return `<button type="button" onclick="openRoomModal('${escapeListHTML(item.roomId)}')" title="Cập nhật phòng ${escapeListHTML(item.roomId)}" class="min-h-12 rounded-xl border px-2 py-2 text-left transition ${tone}"><span class="block text-xs font-extrabold">${escapeListHTML(item.roomId)}</span><span class="mt-0.5 block text-[9px] font-semibold opacity-90">${(statusInfo[st] || statusInfo.Pending)[0]}</span></button>`; }).join('')}</div></div>`).join('');
-                return `<section class="glass rounded-3xl p-4 sm:p-5 shadow-ios space-y-3 border-t-4 ${isFirstWing(wing) ? 'border-t-sky-500' : 'border-t-emerald-500'}"><div class="flex items-center justify-between gap-2"><div><h3 class="font-extrabold text-sm text-gray-900">${escapeListHTML(wing)}</h3><p class="text-[11px] text-gray-500">Mỗi phòng trong trục có thể cập nhật riêng</p></div><span class="shrink-0 rounded-xl bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-700">${done}/${wingEntries.length} phòng hoàn thành</span></div><div class="${listMode ? 'space-y-2.5' : 'grid grid-cols-1 gap-2 sm:grid-cols-2'}">${axisHTML}</div></section>`;
-            }).join('');
-            const summary = calculateStats(proj.id);
-            const pct = summary.totalTasks ? Math.round(summary.done * 100 / summary.totalTasks) : 0;
-            const displayTitle = listMode ? 'Danh sách phòng theo trục' : 'Sơ đồ phòng theo trục';
-            return `<div class="col-span-full space-y-4"><section class="glass rounded-2xl p-4 shadow-ios"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="font-extrabold text-base text-gray-900">${displayTitle}</h3><p class="mt-0.5 text-xs text-gray-500">${escapeListHTML(proj.name)} · ${visible.length}/${entries.length} phòng theo bộ lọc · bấm từng phòng để cập nhật riêng</p></div><span class="text-xs font-extrabold text-violet-700">${summary.done}/${summary.totalTasks} (${pct}%)</span></div><div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]"><div class="rounded-xl bg-emerald-50 px-3 py-2 text-emerald-800"><strong>${summary.done}</strong> hoàn thành</div><div class="rounded-xl bg-amber-50 px-3 py-2 text-amber-800"><strong>${summary.inProgress}</strong> đang làm / hoãn</div><div class="rounded-xl bg-red-50 px-3 py-2 text-red-800"><strong>${summary.issue}</strong> sự cố</div><div class="rounded-xl bg-gray-100 px-3 py-2 text-gray-700"><strong>${summary.pending}</strong> chưa làm</div></div></section>${groups || '<div class="glass rounded-2xl p-8 text-center text-sm text-gray-500">Không có phòng thuộc trục khớp bộ lọc.</div>'}</div>`;
+
+            let bodyHTML = '';
+            if (!showRooms) {
+                // === MÀN TỔNG QUAN THEO TRỤC: CHỈ HIỂN THỊ TRỤC, KHÔNG HIỂN THỊ SỐ PHÒNG ===
+                const groups = getActiveWings().map(wing => {
+                    const wingAxes = axisGroupsAll.filter(g => g.axisMeta.wing === wing && (state.staffWingFilter === 'ALL' || g.visibleRooms.length > 0));
+                    if (!wingAxes.length) return '';
+                    const tiles = wingAxes.map(g => {
+                        const total = g.rooms.length;
+                        const done = g.counts.Done || 0;
+                        const pctAxis = total ? Math.round(done * 100 / total) : 0;
+                        const hasIssue = (g.counts.Issue || 0) > 0;
+                        const tone = hasIssue ? 'border-red-300 bg-red-50/60 hover:border-red-400'
+                            : (done === total && total > 0) ? 'border-emerald-300 bg-emerald-50/70 hover:border-emerald-400'
+                            : ((g.counts.In_Progress || 0) > 0) ? 'border-amber-300 bg-amber-50/70 hover:border-amber-400'
+                            : 'border-violet-200 bg-white hover:border-violet-400';
+                        return `<button type="button" onclick="openAxisDetail('${escapeListHTML(g.axisId)}')" title="Xem chi tiết các phòng thuộc ${escapeListHTML(g.axisMeta.shortCode)}" class="rounded-2xl border ${tone} p-3 text-left shadow-2xs transition"><div class="flex items-start justify-between gap-2"><span class="font-extrabold text-sm text-violet-800">${escapeListHTML(g.axisMeta.shortCode)}</span><span class="shrink-0 rounded-lg bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-700">${done}/${total} phòng xong</span></div><div class="mt-2 h-1.5 w-full rounded-full bg-gray-100 overflow-hidden"><div class="h-full ${hasIssue ? 'bg-red-500' : 'bg-emerald-500'} rounded-full" style="width:${pctAxis}%"></div></div><div class="mt-1.5 text-[10px] font-semibold text-gray-500">${pctAxis}% hoàn thành${hasIssue ? ` · ${g.counts.Issue} sự cố` : ''} · bấm để xem phòng</div></button>`;
+                    }).join('');
+                    return `<section class="glass rounded-3xl p-4 sm:p-5 shadow-ios space-y-3 border-t-4 ${isFirstWing(wing) ? 'border-t-sky-500' : 'border-t-emerald-500'}"><div class="flex items-center justify-between gap-2"><div><h3 class="font-extrabold text-sm text-gray-900">${escapeListHTML(wing)}</h3><p class="text-[11px] text-gray-500">Tổng quan theo trục — bấm vào một trục để xem số phòng bên trong</p></div><span class="shrink-0 rounded-xl bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-700">${wingAxes.length} trục</span></div><div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">${tiles}</div></section>`;
+                }).join('');
+                bodyHTML = groups || '<div class="glass rounded-2xl p-8 text-center text-sm text-gray-500">Không có trục nào khớp bộ lọc.</div>';
+            } else {
+                // === CHI TIẾT THEO PHÒNG: chỉ hiện số phòng khi đã bấm vào một trục (hoặc đang ở chế độ Chi tiết phòng) ===
+                const detailEntries = selectedGroup ? visible.filter(item => item.axisId === selectedGroup.axisId) : visible;
+                const groups = getActiveWings().map(wing => {
+                    const wingEntries = detailEntries.filter(item => item.roomMeta?.wing === wing);
+                    if (!wingEntries.length) return '';
+                    const axisGroups = Array.from(new Set(wingEntries.map(item => item.axisId))).map(axisId => ({ axisId, axisMeta: wingEntries.find(item => item.axisId === axisId).axisMeta, rooms: wingEntries.filter(item => item.axisId === axisId) })).sort((a, b) => a.axisMeta.axisNumber - b.axisMeta.axisNumber);
+                    const done = wingEntries.filter(item => item.task.status === 'Done').length;
+                    const axisHTML = axisGroups.map(axis => listMode
+                        ? `<div class="rounded-2xl border border-violet-100 bg-violet-50/40 p-3"><div class="mb-2 text-xs font-extrabold text-violet-800">${escapeListHTML(axis.axisMeta.shortCode)} · ${axis.rooms.length} phòng</div><div class="grid grid-cols-1 gap-2.5">${axis.rooms.map(renderRoom).join('')}</div></div>`
+                        : `<div class="rounded-xl border border-violet-100 bg-violet-50/50 p-2"><div class="mb-1 text-[10px] font-extrabold text-violet-800">${escapeListHTML(axis.axisMeta.shortCode)}</div><div class="grid grid-cols-2 gap-1.5">${axis.rooms.map(item => { const st = item.task.status; const tone = st === 'Done' ? 'bg-emerald-500 border-emerald-600 text-white' : st === 'In_Progress' ? 'bg-amber-500 border-amber-600 text-white' : st === 'Issue' ? 'bg-red-500 border-red-600 text-white' : 'bg-white border-gray-200 text-gray-800 hover:border-violet-400'; return `<button type="button" onclick="openRoomModal('${escapeListHTML(item.roomId)}')" title="Cập nhật phòng ${escapeListHTML(item.roomId)}" class="min-h-12 rounded-xl border px-2 py-2 text-left transition ${tone}"><span class="block text-xs font-extrabold">${escapeListHTML(item.roomId)}</span><span class="mt-0.5 block text-[9px] font-semibold opacity-90">${(statusInfo[st] || statusInfo.Pending)[0]}</span></button>`; }).join('')}</div></div>`).join('');
+                    return `<section class="glass rounded-3xl p-4 sm:p-5 shadow-ios space-y-3 border-t-4 ${isFirstWing(wing) ? 'border-t-sky-500' : 'border-t-emerald-500'}"><div class="flex items-center justify-between gap-2"><div><h3 class="font-extrabold text-sm text-gray-900">${escapeListHTML(wing)}</h3><p class="text-[11px] text-gray-500">Chi tiết phòng theo trục</p></div><span class="shrink-0 rounded-xl bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-700">${done}/${wingEntries.length} phòng hoàn thành</span></div><div class="${listMode ? 'space-y-2.5' : 'grid grid-cols-1 gap-2 sm:grid-cols-2'}">${axisHTML}</div></section>`;
+                }).join('');
+                bodyHTML = groups || '<div class="glass rounded-2xl p-8 text-center text-sm text-gray-500">Không có phòng thuộc trục khớp bộ lọc.</div>';
+            }
+
+            const backBar = (!listMode && selectedGroup)
+                ? `<div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-3 py-2.5"><div class="text-xs text-violet-900"><span class="font-extrabold">${escapeListHTML(selectedGroup.axisMeta.shortCode)}</span> · ${escapeListHTML(selectedGroup.axisMeta.wing)} · ${selectedGroup.rooms.length} phòng — bấm từng phòng để cập nhật riêng</div><button type="button" onclick="closeAxisDetail()" class="inline-flex items-center gap-1 rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-bold text-violet-700 border border-violet-200 hover:bg-violet-100"><i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Về danh sách trục</button></div>`
+                : '';
+            const displayTitle = showRooms ? (listMode ? 'Danh sách phòng theo trục' : 'Sơ đồ phòng theo trục') : 'Tổng quan theo trục';
+            const displaySub = showRooms
+                ? `${escapeListHTML(proj.name)} · ${visible.length}/${entries.length} phòng theo bộ lọc · bấm từng phòng để cập nhật riêng`
+                : `${escapeListHTML(proj.name)} · ${axisGroupsAll.length} trục · chỉ hiển thị trục ở màn tổng quan, bấm vào trục để xem số phòng`;
+            return `<div class="col-span-full space-y-4"><section class="glass rounded-2xl p-4 shadow-ios"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="font-extrabold text-base text-gray-900">${displayTitle}</h3><p class="mt-0.5 text-xs text-gray-500">${displaySub}</p></div><span class="text-xs font-extrabold text-violet-700">${summary.done}/${summary.totalTasks} (${pct}%)</span></div><div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]"><div class="rounded-xl bg-emerald-50 px-3 py-2 text-emerald-800"><strong>${summary.done}</strong> hoàn thành</div><div class="rounded-xl bg-amber-50 px-3 py-2 text-amber-800"><strong>${summary.inProgress}</strong> đang làm / hoãn</div><div class="rounded-xl bg-red-50 px-3 py-2 text-red-800"><strong>${summary.issue}</strong> sự cố</div><div class="rounded-xl bg-gray-100 px-3 py-2 text-gray-700"><strong>${summary.pending}</strong> chưa làm</div></div></section>${backBar}${bodyHTML}</div>`;
         }
 
         function renderProjectTaskList(proj) {
@@ -4902,6 +4991,8 @@
             if (!proj) {
                 state.roomLayoutArrangeMode = false;
                 document.getElementById('roomLayoutModeToggle')?.classList.add('hidden');
+                document.getElementById('axisViewModeToggle')?.classList.add('hidden');
+                document.getElementById('axisViewModeToggle')?.classList.remove('flex');
                 container.innerHTML = `<div class="col-span-2 glass rounded-2xl p-8 text-center text-sm text-gray-500">Chưa có dự án nào được chọn.</div>`;
                 return;
             }
@@ -4909,6 +5000,8 @@
             const isRailingProject = proj.targetType === 'RAILING';
             const isAxisProject = proj.targetType === 'AXIS';
             const isNonRoomProject = isRailingProject || isAxisProject;
+            document.getElementById('axisViewModeToggle')?.classList.toggle('hidden', !isAxisProject);
+            document.getElementById('axisViewModeToggle')?.classList.toggle('flex', isAxisProject);
             document.getElementById('roomLayoutModeToggle').classList.toggle('hidden', isNonRoomProject || state.projectViewMode === 'LIST');
             const isMobile = isMobileViewport();
             if (isMobile) {
@@ -5861,6 +5954,7 @@
         }
 
         function onStaffProjectChange() {
+            state.selectedAxisId = null;
             state.staffSelectedProjectId = document.getElementById('staffProjectSelect').value;
             renderStaffView();
         }
@@ -8085,6 +8179,8 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             setStaffFloorFilter,
             setStaffStatusFilter,
             setRoomLayoutMode,
+            openAxisDetail,
+            closeAxisDetail,
             toggleRoomLayoutArrangeMode,
             toggleRailingRoomSwapMode,
             applyOceanT2StandardToAllAreas,
