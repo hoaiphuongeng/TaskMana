@@ -6440,12 +6440,15 @@
                 ctx.fillStyle = '#111827'; ctx.font = '800 34px Inter, sans-serif';
                 ctx.fillText(String(proj.name || '').slice(0, 58), 70, 120);
                 ctx.fillStyle = '#6B7280'; ctx.font = '500 20px Inter, sans-serif';
-                ctx.fillText(`Hạn: ${proj.deadline || '-'}  •  Tiến độ: ${stats.done}/${stats.totalTasks} trục  •  Trang ${Math.floor(start / chunkSize) + 1}`, 70, 178);
+                ctx.fillText(`Hạn: ${proj.deadline || '-'}  •  Tiến độ: ${stats.done}/${stats.totalTasks} phòng  •  Trang ${Math.floor(start / chunkSize) + 1}`, 70, 178);
 
                 const cols = 4, x0 = 48, y0 = 270, gapX = 18, gapY = 16, cardW = 461, cardH = 174;
                 pageIds.forEach((id, i) => {
                     const meta = AXIS_META_MAP[id];
-                    const task = state.tasks[`${proj.id}_${id}`] || {};
+                    // Trạng thái hiển thị theo phòng thuộc trục (khớp calculateStats/getAxisProjectRoomEntries), không đọc task cấp trục.
+                    const axisRooms = getAxisProjectRoomEntries(proj).filter(e => e.axisId === id);
+                    const doneCount = axisRooms.filter(e => e.task.status === 'Done').length;
+                    const task = { status: axisRooms.length && doneCount === axisRooms.length ? 'Done' : (axisRooms.find(e => e.task.status === 'Issue')?.task || axisRooms.find(e => e.task.status === 'In_Progress')?.task || {}).status, note: '' };
                     const col = i % cols, row = Math.floor(i / cols);
                     const x = x0 + col * (cardW + gapX), y = y0 + row * (cardH + gapY);
                     const colors = getStatusColorsForCanvas(task.status || 'Pending');
@@ -6890,17 +6893,26 @@
                         });
                     });
                 } else if (proj.targetType === 'AXIS') {
+                    // Khớp màn hình: tổng theo TỪNG PHÒNG thuộc trục (calculateStats), không đếm theo mã trục.
+                    const axisStats = calculateStats(proj.id);
+                    const axisPct = axisStats.totalTasks ? Math.round((axisStats.done / axisStats.totalTasks) * 100) : 0;
+                    const entries = getAxisProjectRoomEntries(proj);
                     const axes = (proj.targetRooms || []).map(id => AXIS_META_MAP[id]).filter(Boolean);
                     getActiveWings().forEach(wing => {
                         const wingAxes = axes.filter(axis => axis.wing === wing);
                         if (!wingAxes.length) return;
                         const tiles = wingAxes.map(axis => {
-                            const task = state.tasks[`${proj.id}_${axis.id}`] || {};
-                            const status = task.status === 'Done' ? 'Hoàn thành' : task.status === 'In_Progress' ? 'Đang làm / Hoãn' : task.status === 'Issue' ? 'Sự cố' : 'Chưa làm';
-                            const cls = task.status === 'Done' ? 'bg-emerald-500 text-white' : task.status === 'In_Progress' ? 'bg-amber-500 text-white' : task.status === 'Issue' ? 'bg-red-500 text-white' : 'bg-white text-slate-800';
-                            return `<div class="rounded-xl border border-slate-300 p-3 ${cls}"><div class="font-extrabold">${axis.shortCode}</div><div class="mt-1 text-[10px]">${status}</div>${task.note ? `<div class="mt-1 text-[10px]">${escapeListHTML(task.note)}</div>` : ''}</div>`;
+                            const axisRooms = entries.filter(e => e.axisId === axis.id);
+                            const doneCount = axisRooms.filter(e => e.task.status === 'Done').length;
+                            const issueCount = axisRooms.filter(e => e.task.status === 'Issue').length;
+                            const roomTiles = axisRooms.map(item => {
+                                const st = item.task.status || 'Pending';
+                                const rcls = st === 'Done' ? 'bg-emerald-500 text-white' : st === 'In_Progress' ? 'bg-amber-500 text-white' : st === 'Issue' ? 'bg-red-500 text-white' : 'bg-white text-slate-800';
+                                return `<span class="inline-flex items-center justify-center h-9 rounded-lg border border-slate-300 px-2 text-[11px] font-bold ${rcls}" title="Phòng ${escapeListHTML(item.roomId)}">${escapeListHTML(item.roomId)}</span>`;
+                            }).join('');
+                            return `<div class="rounded-xl border border-violet-200 bg-violet-50/40 p-3"><div class="flex items-center justify-between gap-2"><div class="font-extrabold text-violet-800">${axis.shortCode}</div><div class="text-[10px] font-bold text-violet-700">${doneCount}/${axisRooms.length} phòng xong${issueCount ? ` · ${issueCount} sự cố` : ''}</div></div><div class="mt-2 grid grid-cols-4 gap-1.5">${roomTiles}</div></div>`;
                         }).join('');
-                        pages.push(`<section class="pdf-layout-page"><div class="pdf-page-heading">${escapeListHTML(proj.name)} · ${escapeListHTML(wing)} · Theo trục</div><div class="grid grid-cols-4 gap-2">${tiles}</div></section>`);
+                        pages.push(`<section class="pdf-layout-page"><div class="pdf-page-heading">${escapeListHTML(proj.name)} · ${escapeListHTML(wing)} · Theo trục<span style="font-size:11px;font-weight:500;color:#64748b"> · Tổng dự án: ${axisStats.done}/${axisStats.totalTasks} phòng hoàn thành (${axisPct}%) · Đang làm: ${axisStats.inProgress} · Sự cố: ${axisStats.issue} · Chưa làm: ${axisStats.pending} · Cập nhật hoàn thành: ${formatProjectUpdateDate(proj.updateDate, proj.updatedAtTs)}</span></div><div class="grid grid-cols-2 gap-2">${tiles}</div></section>`);
                     });
                 } else {
                     getActiveWings().forEach(wing => {
@@ -6912,7 +6924,9 @@
                                 const cls = st === 'Done' ? 'bg-emerald-500 text-white' : st === 'In_Progress' ? 'bg-amber-500 text-white' : st === 'Issue' ? 'bg-red-500 text-white' : 'bg-white text-slate-800';
                                 return `<span class="inline-flex items-center justify-center h-11 rounded-xl border border-slate-300 px-3 text-xs font-bold ${cls}">${id}</span>`;
                             }).join('');
-                            pages.push(`<section class="pdf-layout-page"><div class="pdf-page-heading">${proj.name} · ${wing} · Tầng ${floor}</div><div class="bg-slate-50 rounded-2xl border border-slate-300 p-5"><div class="grid grid-cols-5 sm:grid-cols-6 gap-2">${tiles}</div></div></section>`);
+                            const roomStats = calculateStats(proj.id);
+                            const roomPct = roomStats.totalTasks ? Math.round((roomStats.done / roomStats.totalTasks) * 100) : 0;
+                            pages.push(`<section class="pdf-layout-page"><div class="pdf-page-heading">${escapeListHTML(proj.name)} · ${escapeListHTML(wing)} · Tầng ${floor}<span style="font-size:11px;font-weight:500;color:#64748b"> · Tổng dự án: ${roomStats.done}/${roomStats.totalTasks} hoàn thành (${roomPct}%) · Đang làm: ${roomStats.inProgress} · Sự cố: ${roomStats.issue} · Chưa làm: ${roomStats.pending}</span></div><div class="bg-slate-50 rounded-2xl border border-slate-300 p-5"><div class="grid grid-cols-5 sm:grid-cols-6 gap-2">${tiles}</div></div></section>`);
                         });
                     });
                 }
@@ -7096,22 +7110,43 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             selectedIds.forEach((pid, idx) => {
                 const proj = getProjectById(pid);
                 if (!proj) return;
-                const rows = [['Mã Hạng Mục', 'Tên Chi Tiết', 'Khu Vực', 'Tầng', 'Trạng Thái', 'Ngày Hoàn Thành', 'Nhân Viên', 'Cập Nhật Lúc', 'Ghi Chú']];
-                (proj.targetRooms || []).forEach(uId => {
-                    const meta = getUnitMeta(uId);
-                    const t = state.tasks[`${proj.id}_${uId}`] || {};
-                    rows.push([
-                        meta ? meta.shortCode : uId,
-                        meta ? meta.label : uId,
-                        meta ? meta.wing : '',
-                        meta ? (meta.unitType === 'AXIS' ? 'Theo trục' : `Tầng ${meta.floor}`) : '',
-                        t.status || 'Pending',
-                        t.completedAtDate ? formatProjectUpdateDate(t.completedAtDate) : '',
-                        t.updatedBy || '',
-                        t.updatedAt || '',
-                        t.note || ''
-                    ]);
-                });
+                const rows = [['Mã Hạng Mục', 'Tên Chi Tiết', 'Khu Vực', 'Tầng', 'Mã Trục', 'Trạng Thái', 'Ngày Hoàn Thành', 'Nhân Viên', 'Cập Nhật Lúc', 'Ghi Chú']];
+                if (proj.targetType === 'AXIS') {
+                    // Dự án theo trục: xuất theo TỪNG PHÒNG (giống màn hình/calculateStats) để số dòng khớp Tổng Số/Hoàn Thành ở sheet Tong_Hop.
+                    // Trước đây chỉ xuất 1 dòng/mã trục nên tổng số và số hoàn thành bị lệch.
+                    getAxisProjectRoomEntries(proj).forEach(({ axisMeta, roomId, roomMeta, task }) => {
+                        const t = task || {};
+                        rows.push([
+                            `Phòng ${roomId}`,
+                            roomMeta ? roomMeta.label : roomId,
+                            roomMeta ? roomMeta.wing : (axisMeta ? axisMeta.wing : ''),
+                            roomMeta ? `Tầng ${roomMeta.floor}` : '',
+                            axisMeta ? axisMeta.shortCode : '',
+                            t.status || 'Pending',
+                            t.completedAtDate ? formatProjectUpdateDate(t.completedAtDate) : '',
+                            t.updatedBy || '',
+                            t.updatedAt || '',
+                            t.note || ''
+                        ]);
+                    });
+                } else {
+                    (proj.targetRooms || []).forEach(uId => {
+                        const meta = getUnitMeta(uId);
+                        const t = state.tasks[`${proj.id}_${uId}`] || {};
+                        rows.push([
+                            meta ? meta.shortCode : uId,
+                            meta ? meta.label : uId,
+                            meta ? meta.wing : '',
+                            meta ? (meta.unitType === 'AXIS' ? 'Theo trục' : `Tầng ${meta.floor}`) : '',
+                            '',
+                            t.status || 'Pending',
+                            t.completedAtDate ? formatProjectUpdateDate(t.completedAtDate) : '',
+                            t.updatedBy || '',
+                            t.updatedAt || '',
+                            t.note || ''
+                        ]);
+                    });
+                }
                 const ws = XLSX.utils.aoa_to_sheet(rows);
                 const safeName = `${idx + 1}_${proj.name.replace(/[\\/?*[\]:]/g, '').slice(0, 25)}`;
                 XLSX.utils.book_append_sheet(wb, ws, safeName);
