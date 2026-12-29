@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>RoomOps Pro - Quản Lý Dự Án Phòng</title>
+    <title>RoomOps Pro - Quản Lý Dự Án Phòng & Lan Can</title>
     
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -118,14 +118,230 @@
             transform: scale(1) translateY(0);
             opacity: 1;
         }
-        .room-tile {
+        .room-tile, .railing-seg-btn {
             transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
         }
-        .room-tile:active {
+        .room-tile:active, .railing-seg-btn:active {
             transform: scale(0.95);
         }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Railing drawings stay readable and scrollable on mobile without freezing touch gestures. */
+        .railing-layout-shell {
+            width: 100%;
+            min-width: 0;
+            overflow-x: auto;
+            overflow-y: visible;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+            touch-action: pan-x pan-y;
+        }
+        .railing-layout-canvas {
+            width: 100%;
+            min-width: 680px;
+            position: relative;
+            touch-action: pan-x pan-y;
+        }
+        .railing-editor-svg {
+            display: none;
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 30;
+            pointer-events: none;
+            touch-action: pan-x pan-y;
+        }
+        .railing-layout-has-edits .railing-editor-svg {
+            display: block;
+            pointer-events: none;
+            touch-action: pan-x pan-y;
+            cursor: default;
+        }
+        .railing-editor-active .railing-editor-svg {
+            display: block;
+            pointer-events: auto;
+            touch-action: none;
+            cursor: crosshair;
+        }
+        .railing-layout-has-edits [data-railing-id] { pointer-events: auto; touch-action: manipulation; }
+        .railing-editor-active [data-railing-id] { pointer-events: none !important; }
+        .railing-layout-has-edits .railing-sketch-segment::before,
+        .railing-layout-has-edits .railing-sketch-segment::after,
+        .railing-layout-has-edits .railing-balcony-line::before,
+        .railing-layout-has-edits .railing-balcony-line::after,
+        .railing-editor-active .railing-sketch-segment::before,
+        .railing-editor-active .railing-sketch-segment::after,
+        .railing-editor-active .railing-balcony-line::before,
+        .railing-editor-active .railing-balcony-line::after { display: none !important; }
+        .railing-editor-active .railing-seg-btn { cursor: default; }
+        .railing-editor-toolbar button[data-editor-tool].active,
+        .railing-editor-toolbar button[data-editor-option].active { background: #1D4ED8; color: #fff; border-color: #1D4ED8; }
+        .railing-editor-toolbar button[data-editor-tool="delete"].active { background: #DC2626; color: #fff; border-color: #B91C1C; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2); }
+        .railing-editor-toolbar button[data-editor-tool="arrange-room"].active { background: #D97706; color: #fff; border-color: #B45309; box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2); }
+        .railing-delete-mode-active [data-role="segment-hit"] { cursor: pointer; }
+        .railing-delete-mode-active g:hover line:first-of-type { stroke: #EF4444 !important; filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.65)); }
+        .railing-join-mode-active [data-role="join-endpoint"] { cursor: pointer; transition: r 0.12s ease, fill 0.12s ease; }
+        .railing-join-mode-active [data-role="join-endpoint"]:hover { fill: #7C3AED !important; stroke: #FFFFFF !important; }
+        .railing-join-mode-active g:hover line:first-of-type { filter: drop-shadow(0 0 4px rgba(124, 58, 237, 0.45)); }
+        .railing-editor-toolbar button:disabled { opacity: .45; cursor: not-allowed; }
+        .railing-editor-toolbar {
+            position: sticky;
+            top: calc(var(--app-header-height, 64px) + 8px);
+            z-index: 35;
+            background: rgba(245, 243, 255, 0.96);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 10px 25px -5px rgba(124, 58, 237, 0.18), 0 4px 10px -2px rgba(0, 0, 0, 0.06);
+            transition: top 0.2s ease, box-shadow 0.2s ease;
+        }
+        .sticky-filter-bar {
+            position: sticky;
+            top: calc(var(--app-header-height, 64px) + 6px);
+            z-index: 34;
+        }
+        .railing-room-arrange-active .railing-editor-svg { pointer-events: none !important; touch-action: pan-x pan-y !important; }
+        .railing-room-arrange-active [data-railing-id] { pointer-events: none !important; }
+        .railing-room-arrange-active .railing-room-box {
+            cursor: grab !important;
+            touch-action: none !important;
+            user-select: none !important;
+            outline: 2px dashed #2563EB;
+            background: #EFF6FF !important;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.18);
+            position: relative;
+            z-index: 25;
+        }
+        .railing-room-arrange-active .railing-room-box:active {
+            cursor: grabbing !important;
+        }
+        .railing-room-arrange-active .railing-room-box.room-dragging-active {
+            outline: 2.5px solid #D97706;
+            background: #FEF3C7 !important;
+            box-shadow: 0 10px 25px rgba(217, 119, 6, 0.32);
+            z-index: 32;
+        }
+
+        /* Sketch-style railing: narrow highlighted segments with a dashed center line. */
+        .railing-layout-compact .railing-sketch-segment,
+        .railing-layout-compact .railing-balcony-line {
+            position: relative !important;
+            background: transparent !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            overflow: visible !important;
+        }
+        .railing-layout-compact .railing-sketch-segment::before,
+        .railing-layout-compact .railing-balcony-line::before {
+            content: "";
+            position: absolute;
+            display: block;
+            z-index: 1;
+            box-sizing: border-box;
+            background: var(--railing-line-color, #F1EA00);
+            border: 1px solid color-mix(in srgb, var(--railing-line-color, #F1EA00) 78%, #111827);
+            border-radius: 2px;
+        }
+        .railing-layout-compact .railing-sketch-segment::after,
+        .railing-layout-compact .railing-balcony-line::after {
+            content: "";
+            position: absolute;
+            display: block;
+            z-index: 2;
+            pointer-events: none;
+        }
+        .railing-layout-compact .railing-line-horizontal::before,
+        .railing-layout-compact .railing-balcony-line::before {
+            left: 0;
+            right: 0;
+            top: 50%;
+            height: 9px;
+            transform: translateY(-50%);
+        }
+        .railing-layout-compact .railing-line-horizontal::after,
+        .railing-layout-compact .railing-balcony-line::after {
+            left: 3px;
+            right: 3px;
+            top: 50%;
+            height: 2px;
+            transform: translateY(-50%);
+            background: repeating-linear-gradient(90deg, #263238 0 4px, transparent 4px 11px);
+        }
+        .railing-layout-compact .railing-line-vertical::before {
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 9px;
+            transform: translateX(-50%);
+        }
+        .railing-layout-compact .railing-line-vertical.railing-line-edge-start::before { left: 0; }
+        .railing-layout-compact .railing-line-vertical.railing-line-edge-end::before { left: 100%; }
+        .railing-layout-compact .railing-line-vertical::after {
+            top: 3px;
+            bottom: 3px;
+            left: 50%;
+            width: 2px;
+            transform: translateX(-50%);
+            background: repeating-linear-gradient(180deg, #263238 0 4px, transparent 4px 11px);
+        }
+
+        @media (max-width: 720px) {
+            .railing-layout-canvas {
+                min-width: 560px;
+                transform: none !important;
+            }
+            .railing-editor-toolbar {
+                max-height: 150px;
+                overflow-y: auto;
+                padding: 10px;
+            }
+        }
+
+        /* Disable layout editing tools completely on mobile screens */
+        @media (max-width: 767px) {
+            [data-railing-toolbar],
+            [data-railing-edit-trigger],
+            #btnRoomLayoutArrange,
+            #btnRoomLayoutReset,
+            [data-editor-tool="arrange-room"],
+            [data-editor-reset-rooms] {
+                display: none !important;
+            }
+            .railing-layout-canvas {
+                min-width: 560px;
+                transform: none !important;
+                touch-action: pan-x pan-y !important;
+            }
+            .railing-editor-svg,
+            .railing-room-arrange-active .railing-room-box,
+            .room-layout-arrange-mode [data-room-layout-tile] {
+                pointer-events: none !important;
+                touch-action: pan-x pan-y !important;
+            }
+            .railing-layout-has-edits [data-railing-id] {
+                pointer-events: auto;
+                touch-action: manipulation;
+            }
+        }
+    
+        /* Lock layout editing & hide editing tools for staff users */
+        body.staff-layout-locked [data-railing-toolbar],
+        body.staff-layout-locked [data-railing-edit-trigger],
+        body.staff-layout-locked #btnRoomLayoutArrange,
+        body.staff-layout-locked #btnRoomLayoutReset,
+        body.staff-layout-locked [data-editor-tool="arrange-room"],
+        body.staff-layout-locked [data-editor-reset-rooms] {
+            display: none !important;
+        }
+        body.staff-layout-locked .railing-editor-svg,
+        body.staff-layout-locked .railing-room-arrange-active .railing-room-box,
+        body.staff-layout-locked .room-layout-arrange-mode [data-room-layout-tile] {
+            pointer-events: none !important;
+            cursor: pointer !important;
+        }
 
         /* Clean, streamlined UI for Staff users */
         body.staff-clean-mode > header,
@@ -195,7 +411,7 @@
                     </div>
                     <div>
                         <h1 class="font-extrabold text-base tracking-tight text-gray-900 leading-none">RoomOps <span class="text-blue-600">Pro</span></h1>
-                        <p id="headerPropertySubtitle" class="text-[11px] font-medium text-gray-500 mt-0.5">198 Phòng • Ocean & Garden Wing</p>
+                        <p id="headerPropertySubtitle" class="text-[11px] font-medium text-gray-500 mt-0.5">198 Phòng & Hệ Thống Lan Can • Ocean & Garden Wing</p>
                     </div>
                 </div>
                 <div id="syncBadgeMobile" onclick="syncRoomOpsFromServer(true)" title="Bấm để đồng bộ lại dữ liệu từ Firestore" class="flex md:hidden items-center gap-1.5 bg-emerald-500/10 text-emerald-700 px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer active:scale-95 transition">
@@ -238,7 +454,7 @@
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
                     <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-gray-900">Tổng Quan Điều Hành</h2>
-                    <p id="adminPropertySubtitle" class="text-xs sm:text-sm text-gray-500 mt-0.5">Theo dõi tiến độ thực tế 198 phòng (Ocean Wing & Garden Wing)</p>
+                    <p id="adminPropertySubtitle" class="text-xs sm:text-sm text-gray-500 mt-0.5">Theo dõi tiến độ thực tế 198 phòng & hệ thống lan can (Ocean Wing & Garden Wing)</p>
                 </div>
                 <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                     <button onclick="openPropertyConfigModal()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 font-semibold text-xs sm:text-sm border border-indigo-200/90 shadow-ios transition">
@@ -333,7 +549,7 @@
                             </div>
                             <div>
                                 <h3 id="wingCard0Title" class="font-bold text-sm text-gray-900">Khu Ocean Wing</h3>
-                                <p id="wingCard0Sub" class="text-[11px] text-gray-500">98 phòng (T1–T3: 26P • T4: 20P)</p>
+                                <p id="wingCard0Sub" class="text-[11px] text-gray-500">98 phòng (T1–T3: 26P • T4: 20P) & Lan can T2–T4</p>
                             </div>
                         </div>
                         <span id="oceanWingPct" class="text-lg font-extrabold text-sky-600">0%</span>
@@ -355,7 +571,7 @@
                             </div>
                             <div>
                                 <h3 id="wingCard1Title" class="font-bold text-sm text-gray-900">Khu Garden Wing</h3>
-                                <p id="wingCard1Sub" class="text-[11px] text-gray-500">100 phòng (T1–T3: 26P • T4: 22P)</p>
+                                <p id="wingCard1Sub" class="text-[11px] text-gray-500">100 phòng (T1–T3: 26P • T4: 22P) & Lan can T2–T4</p>
                             </div>
                         </div>
                         <span id="gardenWingPct" class="text-lg font-extrabold text-emerald-600">0%</span>
@@ -422,7 +638,7 @@
                     <div class="flex items-center justify-between mb-4">
                         <div>
                             <h3 class="font-bold text-base text-gray-900">Danh Sách Dự Án Đang Triển Khai</h3>
-                            <p class="text-xs text-gray-500">Bấm vào dự án để mở sơ đồ phòng chi tiết</p>
+                            <p class="text-xs text-gray-500">Bấm vào dự án để mở sơ đồ phòng / sơ đồ lan can chi tiết</p>
                         </div>
                         <button onclick="seedInitialFirestoreData(true)" class="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1">
                             <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Nạp dữ liệu mẫu
@@ -498,7 +714,7 @@
             <!-- Filter Bar -->
             <div id="staffFilterBar" class="glass rounded-2xl p-3.5 shadow-ios space-y-3 transition-all">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div id="staffWingFilterGroup" class="grid grid-cols-2 gap-1.5 bg-gray-100/90 p-1 rounded-xl flex-1">
+                    <div id="staffWingFilterGroup" class="grid grid-cols-3 gap-1.5 bg-gray-100/90 p-1 rounded-xl flex-1">
                         <button onclick="setStaffWingFilter('ALL')" data-wing="ALL" class="wing-pill py-1.5 px-2 rounded-lg text-xs font-bold transition bg-white text-gray-900 shadow-2xs">
                             Tất cả 2 Khu
                         </button>
@@ -572,7 +788,7 @@
         </section>
     </main>
 
-    <!-- ==================== MODAL 1: ROOM STATUS UPDATE ==================== -->
+    <!-- ==================== MODAL 1: ROOM / RAILING STATUS UPDATE ==================== -->
     <div id="roomModalBackdrop" onclick="closeRoomModal(event)" class="modal-backdrop fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 overflow-hidden">
         <div onclick="event.stopPropagation()" class="bottom-sheet w-full max-w-md bg-white rounded-3xl shadow-ios-lg overflow-hidden flex flex-col">
             <div class="shrink-0 px-4 sm:px-5 py-3 border-b border-gray-100 flex items-center justify-between gap-2 bg-white">
@@ -649,7 +865,7 @@
                         <button type="button" onclick="appendQuickNote('Thiếu vật tư thay thế')" class="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-[11px] font-medium text-gray-700 cursor-pointer">+ Thiếu vật tư</button>
                         <button type="button" onclick="appendQuickNote('Hoạt động tốt')" class="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-[11px] font-medium text-gray-700 cursor-pointer">+ Hoạt động tốt</button>
                     </div>
-                    <textarea id="modalNoteInput" rows="2" placeholder="Nhập chi tiết tình trạng phòng..." class="w-full rounded-xl border border-gray-200 p-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
+                    <textarea id="modalNoteInput" rows="2" placeholder="Nhập chi tiết tình trạng phòng hoặc đoạn lan can..." class="w-full rounded-xl border border-gray-200 p-2.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
                 </div>
 
                 <div id="modalHistoryBox" class="bg-gray-50 rounded-xl p-2.5 text-[11px] text-gray-600 border border-gray-100"></div>
@@ -675,7 +891,7 @@
                     </div>
                     <div>
                         <h3 id="projectModalTitle" class="font-bold text-base text-gray-900">Tạo Dự Án Mới</h3>
-                        <p class="text-xs text-gray-500">Chọn dự án phòng hoặc quản lý công việc theo trục</p>
+                        <p class="text-xs text-gray-500">Chọn dự án phòng, lan can hoặc quản lý công việc theo trục</p>
                     </div>
                 </div>
                 <button onclick="closeCreateProjectModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600">
@@ -685,10 +901,14 @@
 
             <form id="createProjectForm" onsubmit="handleCreateProject(event)" class="p-4 sm:p-6 overflow-y-auto space-y-4">
                 <!-- Project Type Switcher -->
-                <div class="bg-gray-100 p-1.5 rounded-2xl grid grid-cols-2 gap-1.5">
+                <div class="bg-gray-100 p-1.5 rounded-2xl grid grid-cols-3 gap-1.5">
                     <button type="button" id="btnTypeRoom" onclick="setProjectFormTargetType('ROOM')" class="py-2.5 px-2 rounded-xl font-bold text-[10px] sm:text-xs flex items-center justify-center gap-1.5 bg-white text-blue-600 shadow-xs transition">
                         <i data-lucide="bed-double" class="w-4 h-4 shrink-0"></i>
                         <span id="projTypeRoomLabel">Dự Án Phòng Khách (198 Phòng)</span>
+                    </button>
+                    <button type="button" id="btnTypeRailing" onclick="setProjectFormTargetType('RAILING')" class="py-2.5 px-2 rounded-xl font-bold text-[10px] sm:text-xs flex items-center justify-center gap-1.5 text-gray-600 hover:text-gray-900 transition">
+                        <i data-lucide="fence" class="w-4 h-4 shrink-0"></i>
+                        <span>Dự Án Lan Can</span>
                     </button>
                     <button type="button" id="btnTypeAxis" onclick="setProjectFormTargetType('AXIS')" class="py-2.5 px-2 rounded-xl font-bold text-[10px] sm:text-xs flex items-center justify-center gap-1.5 text-gray-600 hover:text-gray-900 transition">
                         <i data-lucide="network" class="w-4 h-4 shrink-0"></i>
@@ -699,7 +919,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                     <div class="md:col-span-1">
                         <label class="block text-xs font-semibold text-gray-700 mb-1">Tên dự án / Hạng mục *</label>
-                        <input type="text" id="newProjName" required placeholder="VD: Bảo trì phòng khách..." class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <input type="text" id="newProjName" required placeholder="VD: Sơn bảo trì lan can hành lang & ban công..." class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-gray-700 mb-1">Hạn hoàn thành *</label>
@@ -784,6 +1004,16 @@
                         </div>
                         <div id="roomAxisButtons" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5 max-h-36 overflow-y-auto p-0.5"></div>
                     </div>
+
+                    <!-- Railing Category Quick Select (Shown only in RAILING mode) -->
+                    <div id="railingCategoryQuickBar" class="hidden flex-wrap items-center gap-1.5 pt-2 border-t border-gray-200/60">
+                        <span class="text-[11px] font-bold text-gray-500 mr-1">Chọn nhanh nhóm lan can:</span>
+                        <button type="button" onclick="toggleSelectRailingCategory('CORRIDOR_BAY')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-semibold">+/- Đoạn Giữa (Giữa Phòng-Phòng)</button>
+                        <button type="button" onclick="toggleSelectRailingCategory('ENTRANCE_SIDE')" class="px-2.5 py-1 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 text-xs font-semibold">+/- Đoạn Trước (Trước + Số phòng)</button>
+                        <button type="button" onclick="toggleSelectRailingCategory('BALCONY')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-semibold">+/- Đoạn Sau (Sau + Số phòng)</button>
+                        <button type="button" onclick="toggleSelectRailingCategory('STAIR_ZONE')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold">+/- 3 Cầu thang phụ trợ</button>
+                    </div>
+
                     <!-- Interactive Map Container -->
                     <div id="interactivePickerMap" class="grid grid-cols-1 lg:grid-cols-2 gap-4 max-h-[440px] overflow-y-auto p-1"></div>
                 </div>
@@ -1104,7 +1334,7 @@
         }
 
         // ---------------------------------------------------------------------
-        // 1. DYNAMIC HOTEL ROOMS
+        // 1. DYNAMIC HOTEL ROOMS & ARCHITECTURAL RAILINGS
         // ---------------------------------------------------------------------
         const FURAMA_DEFAULT_PROPERTY_CONFIG = {
             wings: [
@@ -1129,17 +1359,23 @@
                     }
                 }
             ],
+            railingEnabled: true,
+            railingFloors: [2, 3, 4],
+            railingIncludeBalcony: true,
+            railingIncludeEntrance: true,
+            railingIncludeCorridor: true,
+            railingIncludeStairs: true
         };
 
         let activePropertyConfig = JSON.parse(JSON.stringify(FURAMA_DEFAULT_PROPERTY_CONFIG));
         const REAL_HOTEL_DATA = {};
         const ALL_ROOMS = [];
         const ROOM_META_MAP = {};
-        const ALL_RAILINGS = []; // Legacy compatibility: railing items are intentionally disabled.
-        const RAILING_META_MAP = {}; // Legacy compatibility only.
+        const ALL_RAILINGS = [];
+        const RAILING_META_MAP = {};
         const ALL_AXES = [];
         const AXIS_META_MAP = {};
-        const RAILING_BLUEPRINTS = {}; // Legacy compatibility only.
+        const RAILING_BLUEPRINTS = {};
 
         function getActiveWings() {
             return (activePropertyConfig?.wings || []).map(w => w.name);
@@ -1165,6 +1401,14 @@
             });
             const arr = Array.from(set).sort((a, b) => a - b);
             return arr.length ? arr : [1, 2, 3, 4];
+        }
+        function getActiveRailingFloors() {
+            if (!activePropertyConfig || activePropertyConfig.railingEnabled === false) return [];
+            const roomFloors = new Set(getActiveRoomFloors());
+            const list = Array.isArray(activePropertyConfig.railingFloors)
+                ? activePropertyConfig.railingFloors.map(n => parseInt(n, 10)).filter(n => !isNaN(n) && roomFloors.has(n))
+                : [];
+            return Array.from(new Set(list)).sort((a, b) => a - b);
         }
 
         function getDefaultWingLabel(idx) {
@@ -1196,9 +1440,20 @@
             });
             const allFloors = new Set();
             wings.forEach(w => Object.keys(w.floors).forEach(k => allFloors.add(parseInt(k, 10))));
+            const railingEnabled = rawCfg.railingEnabled !== false;
+            let railingFloors = Array.isArray(rawCfg.railingFloors)
+                ? rawCfg.railingFloors.map(n => parseInt(n, 10)).filter(n => !isNaN(n) && allFloors.has(n))
+                : Array.from(allFloors).filter(n => n >= 2);
+            railingFloors = Array.from(new Set(railingFloors)).sort((a, b) => a - b);
 
             return {
-                wings,,
+                wings,
+                railingEnabled,
+                railingFloors,
+                railingIncludeBalcony: rawCfg.railingIncludeBalcony !== false,
+                railingIncludeEntrance: rawCfg.railingIncludeEntrance !== false,
+                railingIncludeCorridor: rawCfg.railingIncludeCorridor !== false,
+                railingIncludeStairs: rawCfg.railingIncludeStairs !== false,
                 updatedAt: rawCfg.updatedAt || Date.now()
             };
         }
@@ -1234,17 +1489,150 @@
             return clusters;
         }
 
+        function buildHotelRailingArchitecture() {
+            ALL_RAILINGS.length = 0;
+            Object.keys(RAILING_META_MAP).forEach(k => delete RAILING_META_MAP[k]);
+            Object.keys(RAILING_BLUEPRINTS).forEach(k => delete RAILING_BLUEPRINTS[k]);
+
+            const railingFloors = getActiveRailingFloors();
+            if (!railingFloors.length) return;
+
+            const incBalcony = activePropertyConfig.railingIncludeBalcony !== false;
+            const incEntrance = activePropertyConfig.railingIncludeEntrance !== false;
+            const incCorridor = activePropertyConfig.railingIncludeCorridor !== false;
+            const incStairs = activePropertyConfig.railingIncludeStairs !== false;
+
+            getActiveWings().forEach((wing, wIdx) => {
+                const wingCode = getWingCode(wing);
+                const isOcean = wIdx === 0;
+
+                railingFloors.forEach(floor => {
+                    const floorRooms = REAL_HOTEL_DATA[wing]?.[floor] || [];
+                    const oddRooms = floorRooms.filter(r => parseInt(r, 10) % 2 === 1);
+                    const evenRooms = floorRooms.filter(r => parseInt(r, 10) % 2 === 0);
+
+                    const rawLeftClusters = isOcean
+                        ? groupRoomsPureDouble(evenRooms)
+                        : groupRoomsTwoDoubleOneSingle(oddRooms);
+
+                    const rawRightClusters = isOcean
+                        ? groupRoomsTwoDoubleOneSingle(oddRooms)
+                        : groupRoomsPureDouble(evenRooms);
+
+                    const attachClusterBalconies = (rawClusters, sideKey, sideLabel) => {
+                        return rawClusters.map((c, idx) => {
+                            const balconies = incBalcony ? c.rooms.map(roomId => {
+                                const seg = {
+                                    id: `LC_${wingCode}_T${floor}_BC_${roomId}`,
+                                    wing,
+                                    floor,
+                                    side: sideKey,
+                                    category: 'BALCONY',
+                                    roomRef: roomId,
+                                    shortCode: `Sau ${roomId}`,
+                                    label: `Lan can Sau ${roomId} (${wing} - T${floor})`
+                                };
+                                ALL_RAILINGS.push(seg);
+                                RAILING_META_MAP[seg.id] = seg;
+                                return seg;
+                            }) : [];
+
+                            const topRoom = c.rooms[0];
+                            const botRoom = c.rooms[c.rooms.length - 1];
+                            const isSingleRoom = c.rooms.length === 1;
+                            const roomRangeText = !isSingleRoom ? `${topRoom}|${botRoom}` : `${topRoom}`;
+
+                            let entTop = null, entBottom = null;
+                            if (incEntrance) {
+                                const entTopShort = isSingleRoom ? `Trước ${topRoom} (T)` : `Trước ${topRoom}`;
+                                const entBotShort = isSingleRoom ? `Trước ${botRoom} (D)` : `Trước ${botRoom}`;
+                                entTop = {
+                                    id: `LC_${wingCode}_T${floor}_${sideKey}_C${idx + 1}_ENT_TOP`,
+                                    wing, floor, side: sideKey, category: 'ENTRANCE_SIDE', roomRef: topRoom,
+                                    shortCode: entTopShort,
+                                    label: `Lan can ${entTopShort} (${sideLabel} • ${wing} - T${floor})`
+                                };
+                                entBottom = {
+                                    id: `LC_${wingCode}_T${floor}_${sideKey}_C${idx + 1}_ENT_BOT`,
+                                    wing, floor, side: sideKey, category: 'ENTRANCE_SIDE', roomRef: botRoom,
+                                    shortCode: entBotShort,
+                                    label: `Lan can ${entBotShort} (${sideLabel} • ${wing} - T${floor})`
+                                };
+                                ALL_RAILINGS.push(entTop, entBottom);
+                                RAILING_META_MAP[entTop.id] = entTop;
+                                RAILING_META_MAP[entBottom.id] = entBottom;
+                            }
+
+                            return { ...c, balconies, entTop, entBottom, topRoom, botRoom, roomRangeText };
+                        });
+                    };
+
+                    const leftClusters = attachClusterBalconies(rawLeftClusters, 'LEFT', 'Dãy Trái');
+                    const rightClusters = attachClusterBalconies(rawRightClusters, 'RIGHT', 'Dãy Phải');
+
+                    const buildCorridorBays = (clusters, sideKey, sideLabel) => {
+                        const bays = [];
+                        if (!incCorridor || clusters.length === 0) return bays;
+                        const createSingleBay = (baseId, shortBase, labelBase, isStairLink = false) => {
+                            const seg = {
+                                id: baseId, wing, floor, side: sideKey, category: 'CORRIDOR_BAY', isStairLink,
+                                shortCode: shortBase,
+                                label: `${labelBase} (${sideLabel} • ${wing} - T${floor})`
+                            };
+                            ALL_RAILINGS.push(seg);
+                            RAILING_META_MAP[seg.id] = seg;
+                            return seg;
+                        };
+                        bays.push(createSingleBay(`LC_${wingCode}_T${floor}_${sideKey}_HL_N0`, `Giữa Thang-${clusters[0].topRoom}`, `Lan can Giữa Thang Bắc và P.${clusters[0].topRoom}`, true));
+                        for (let c = 0; c < clusters.length - 1; c++) {
+                            const curr = clusters[c];
+                            const next = clusters[c + 1];
+                            bays.push(createSingleBay(`LC_${wingCode}_T${floor}_${sideKey}_HL_B${c + 1}`, `Giữa ${curr.botRoom}-${next.topRoom}`, `Lan can Giữa P.${curr.botRoom} và P.${next.topRoom}`, false));
+                        }
+                        const lastCluster = clusters[clusters.length - 1];
+                        bays.push(createSingleBay(`LC_${wingCode}_T${floor}_${sideKey}_HL_S99`, `Giữa ${lastCluster.botRoom}-Thang`, `Lan can Giữa P.${lastCluster.botRoom} và Cầu thang cuối`, true));
+                        return bays;
+                    };
+
+                    const leftBays = buildCorridorBays(leftClusters, 'LEFT', 'Dãy Trái');
+                    const rightBays = buildCorridorBays(rightClusters, 'RIGHT', 'Dãy Phải');
+
+                    const makeStairSeg = (code, shortCode, label) => {
+                        if (!incStairs) return null;
+                        const seg = {
+                            id: `LC_${wingCode}_T${floor}_STAIR_${code}`,
+                            wing, floor, side: 'CENTER', category: 'STAIR_ZONE', shortCode,
+                            label: `${label} (${wing} - T${floor})`
+                        };
+                        ALL_RAILINGS.push(seg);
+                        RAILING_META_MAP[seg.id] = seg;
+                        return seg;
+                    };
+
+                    const northStair = makeStairSeg('NORTH', 'Đoạn Đầu Hành Lang', 'Đoạn lan can chắn ngang đầu hành lang (Cạnh Cầu Thang Bắc)');
+                    const midStair = makeStairSeg('MID', 'Đoạn Giữa Hành Lang', 'Đoạn lan can khu vực sảnh giữa hành lang');
+                    const southStair = makeStairSeg('SOUTH', 'Đoạn Cuối Hành Lang', 'Đoạn lan can chắn ngang cuối hành lang (Cạnh Cầu Thang Nam)');
+
+                    RAILING_BLUEPRINTS[`${wing}_${floor}`] = {
+                        wing, floor, isOcean, leftClusters, rightClusters, leftBays, rightBays, northStair, midStair, southStair
+                    };
+                });
+            });
+        }
 
         function syncPropertyUIControls() {
             const wings = getActiveWings();
             const floors = getActiveRoomFloors();
+            const rFloors = getActiveRailingFloors();
             const totalRooms = ALL_ROOMS.length;
+            const totalRailings = ALL_RAILINGS.length;
             const wingsLabel = wings.join(' & ');
+            const railSummary = rFloors.length ? `Lan can T${rFloors[0]}–T${rFloors[rFloors.length - 1]} (${totalRailings} đoạn)` : 'Không bật lan can';
 
             const headerSub = document.getElementById('headerPropertySubtitle');
-            if (headerSub) headerSub.textContent = `${ROOMOPS_PROPERTY_NAME} • ${totalRooms} Phòng • ${wingsLabel}`;
+            if (headerSub) headerSub.textContent = `${ROOMOPS_PROPERTY_NAME} • ${totalRooms} Phòng & ${railSummary} • ${wingsLabel}`;
             const adminSub = document.getElementById('adminPropertySubtitle');
-            if (adminSub) adminSub.textContent = `Theo dõi tiến độ thực tế ${totalRooms} phòng (${wingsLabel})`;
+            if (adminSub) adminSub.textContent = `Theo dõi tiến độ thực tế ${totalRooms} phòng & ${railSummary} (${wingsLabel})`;
 
             const projRoomLbl = document.getElementById('projTypeRoomLabel');
             if (projRoomLbl) projRoomLbl.textContent = `Dự Án Phòng Khách (${totalRooms} Phòng)`;
@@ -1272,7 +1660,7 @@
                     const floorDesc = floors.length <= 6
                         ? floors.map(f => `T${f}: ${(REAL_HOTEL_DATA[wName]?.[f] || []).length}P`).join(' • ')
                         : `${floors.length} tầng (T${floors[0]}–T${floors[floors.length - 1]})`;
-                    const railTxt = '';
+                    const railTxt = rFloors.length ? ` & Lan can T${rFloors[0]}–T${rFloors[rFloors.length - 1]}` : '';
                     return `
                         <div class="glass rounded-2xl p-4 sm:p-5 shadow-ios border-l-4 ${th.border}">
                             <div class="flex items-center justify-between mb-2">
@@ -1282,7 +1670,7 @@
                                     </div>
                                     <div class="min-w-0">
                                         <h3 class="font-bold text-sm text-gray-900 truncate">Khu ${wName}</h3>
-                                        <p class="text-[11px] text-gray-500 truncate">${wRooms} phòng (${floorDesc})</p>
+                                        <p class="text-[11px] text-gray-500 truncate">${wRooms} phòng (${floorDesc})${railTxt}</p>
                                     </div>
                                 </div>
                                 <span id="wingPct_${idx}" class="text-lg font-extrabold ${th.text} shrink-0">0%</span>
@@ -1379,6 +1767,7 @@
             });
 
             buildRoomAxisMetadata();
+            buildHotelRailingArchitecture();
             if (refreshUI) {
                 syncPropertyUIControls();
                 if (typeof updateAdminDashboard === 'function') updateAdminDashboard();
@@ -1468,10 +1857,48 @@
         }
 
         function getUnitMeta(unitId) {
-            return ROOM_META_MAP[unitId] || AXIS_META_MAP[unitId] || null;
+            return ROOM_META_MAP[unitId] || RAILING_META_MAP[unitId] || AXIS_META_MAP[unitId] || null;
         }
 
+        function registerDynamicRailingMeta(segMeta) {
+            if (!segMeta || !segMeta.id) return null;
+            const existingIdx = ALL_RAILINGS.findIndex(r => r.id === segMeta.id);
+            if (existingIdx !== -1) {
+                ALL_RAILINGS[existingIdx] = { ...ALL_RAILINGS[existingIdx], ...segMeta };
+            } else {
+                ALL_RAILINGS.push(segMeta);
+            }
+            RAILING_META_MAP[segMeta.id] = segMeta;
+            return segMeta;
+        }
 
+        function syncProjectCustomRailingMeta(proj) {
+            if (!proj || !proj.railingLayouts) return;
+            Object.entries(proj.railingLayouts).forEach(([layoutKey, layoutPayload]) => {
+                if (!layoutPayload || !Array.isArray(layoutPayload.segments)) return;
+                const isOcean = layoutKey.startsWith('Ocean');
+                const wing = isOcean ? 'Ocean Wing' : 'Garden Wing';
+                const floorMatch = layoutKey.match(/_T(\d+)$/);
+                const floor = floorMatch ? Number(floorMatch[1]) : 2;
+                layoutPayload.segments.forEach(seg => {
+                    if (seg.unitMeta && seg.unitMeta.id) {
+                        registerDynamicRailingMeta(seg.unitMeta);
+                    } else if (seg.sourceId && !RAILING_META_MAP[seg.sourceId]) {
+                        registerDynamicRailingMeta({
+                            id: seg.sourceId,
+                            wing,
+                            floor,
+                            side: seg.side || 'LEFT',
+                            category: seg.category || 'CUSTOM_RAILING',
+                            roomRef: seg.roomRef || '',
+                            shortCode: seg.shortCode || seg.label || 'LC Mới',
+                            label: seg.label || `Lan can vẽ mới (${wing} - T${floor})`,
+                            unitType: 'RAILING'
+                        });
+                    }
+                });
+            });
+        }
 
         const DEFAULT_STAFF_MEMBERS = [
             { id: 'staff_1', name: 'Nguyễn Văn Châu', dept: 'Kỹ thuật', wingScope: 'ALL', username: 'chau.nguyen', password: '1234', role: 'staff', active: true, canUpdate: true, canReportIssue: true },
@@ -1517,7 +1944,7 @@
         let projectExcelImport = { fileName: '', validIds: [], invalidRows: [], totalRows: 0 };
 
         // ---------------------------------------------------------------------
-        // 3. ROOM LAYOUT RENDERING
+        // 3. ARCHITECTURAL RAILING CAD LAYOUT RENDERER (Matches Hand-Drawn Yellow Sketch)
         // ---------------------------------------------------------------------
         function buildArchitecturalRailingFloorHTML(wing, floor, mode, contextObj = {}) {
             const bp = RAILING_BLUEPRINTS[`${wing}_${floor}`];
@@ -1844,8 +2271,8 @@
                 : state.projects.filter(p => p.id === filterProjectId);
 
             targetProjects.forEach(proj => {
-                const targetUnitIds = proj.targetType === 'AXIS' ? getAxisProjectRoomEntries(proj).map(item => item.roomId) : (proj.targetRooms || []);
-                targetUnitIds.forEach(unitId => {
+                syncProjectCustomRailingMeta(proj);
+                (proj.targetRooms || []).forEach(unitId => {
                     const meta = getUnitMeta(unitId);
                     if (!meta) return;
                     if (meta.unitType !== 'AXIS') {
@@ -2003,7 +2430,10 @@
             container.innerHTML = state.projects.map(proj => {
                 const pStats = calculateStats(proj.id);
                 const pct = pStats.totalTasks > 0 ? Math.round((pStats.done / pStats.totalTasks) * 100) : 0;
-                const typeBadge = proj.targetType === 'AXIS'
+                const isRailing = proj.targetType === 'RAILING';
+                const typeBadge = isRailing
+                    ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">Lan Can (T2–T4)</span>`
+                    : (proj.targetType === 'AXIS'
                         ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-200">Theo trục</span>`
                         : `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">Phòng Khách</span>`);
 
@@ -3572,33 +4002,15 @@
             }[char]));
         }
 
-
-        function getAxisProjectRoomEntries(proj) {
-            const entries = [];
-            const seen = new Set();
-            (proj?.targetRooms || []).forEach(axisId => {
-                const axis = AXIS_META_MAP[axisId];
-                if (!axis || !Array.isArray(axis.roomIds)) return;
-                axis.roomIds.forEach(roomId => {
-                    const id = String(roomId);
-                    if (seen.has(id) || !ROOM_META_MAP[id]) return;
-                    seen.add(id);
-                    entries.push({ axisId, axis, roomId: id, meta: ROOM_META_MAP[id] });
-                });
-            });
-            return entries;
-        }
-
-        function getAxisRoomTask(proj, axisId, roomId) {
-            return state.tasks[`${proj.id}_${roomId}`] || state.tasks[`${proj.id}_${axisId}`] || {};
-        }
-
         function renderAxisProjectTasks(proj) {
-            const entries = getAxisProjectRoomEntries(proj).map(item => ({ ...item, task: getAxisRoomTask(proj, item.axisId, item.roomId) }));
-            const visible = entries.filter(item => {
-                if (state.staffWingFilter !== 'ALL' && item.meta.wing !== state.staffWingFilter) return false;
-                if (state.staffFloorFilter !== 'ALL' && String(item.meta.floor) !== String(state.staffFloorFilter)) return false;
-                if (state.staffStatusFilter !== 'ALL' && (item.task.status || 'Pending') !== state.staffStatusFilter) return false;
+            const units = (proj.targetRooms || []).map(axisId => ({
+                unitId: axisId,
+                meta: getUnitMeta(axisId),
+                task: state.tasks[`${proj.id}_${axisId}`] || {}
+            })).filter(item => item.meta?.unitType === 'AXIS');
+            const visible = units.filter(({ meta, task }) => {
+                if (state.staffWingFilter !== 'ALL' && meta.wing !== state.staffWingFilter) return false;
+                if (state.staffStatusFilter !== 'ALL' && (task.status || 'Pending') !== state.staffStatusFilter) return false;
                 return true;
             });
             const statusInfo = {
@@ -3607,25 +4019,47 @@
                 Issue: ['Sự cố', 'bg-red-50 text-red-700 border-red-200'],
                 Pending: ['Chưa làm', 'bg-gray-100 text-gray-600 border-gray-200']
             };
-            const card = item => {
-                const info = statusInfo[item.task.status] || statusInfo.Pending;
-                const room = escapeListHTML(item.roomId);
-                const axis = escapeListHTML(item.axis.axisCode);
-                return `<button type="button" onclick="openRoomModal('${room}')" class="w-full rounded-2xl border border-gray-200 bg-white p-3 text-left shadow-2xs hover:border-violet-300 hover:shadow-sm transition">
-                    <div class="flex items-start justify-between gap-2"><div><div class="font-extrabold text-sm text-violet-800">Phòng ${room}</div><div class="mt-0.5 text-[11px] text-gray-500">${escapeListHTML(item.meta.wing)} · Tầng ${item.meta.floor} · Trục ${axis}</div></div><span class="shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold ${info[1]}">${info[0]}</span></div>
-                    ${item.task.note ? `<p class="mt-2 text-xs text-gray-700 line-clamp-2">${escapeListHTML(item.task.note)}</p>` : '<p class="mt-2 text-xs italic text-gray-400">Chưa có ghi chú cập nhật.</p>'}
-                    <div class="mt-2 text-[10px] text-gray-400">${item.task.updatedBy ? `Cập nhật bởi ${escapeListHTML(item.task.updatedBy)}` : 'Chưa có cập nhật'}${item.task.updatedAt ? ` · ${escapeListHTML(item.task.updatedAt)}` : ''}</div>
+            const listMode = state.projectViewMode === 'LIST';
+            const renderAxisCard = ({ unitId, meta, task }, compact = false) => {
+                const status = statusInfo[task.status] || statusInfo.Pending;
+                if (compact) {
+                    const tileTone = task.status === 'Done' ? 'bg-emerald-500 border-emerald-600 text-white'
+                        : task.status === 'In_Progress' ? 'bg-amber-500 border-amber-600 text-white'
+                        : task.status === 'Issue' ? 'bg-red-500 border-red-600 text-white'
+                        : 'bg-white border-gray-200 text-gray-800 hover:border-violet-400';
+                    return `<button type="button" onclick="openRoomModal('${escapeListHTML(unitId)}')" title="${escapeListHTML(meta.wing)} · ${status[0]}" class="min-h-12 rounded-xl border px-2 py-2 text-left transition ${tileTone}"><span class="block text-xs font-extrabold">${escapeListHTML(meta.shortCode)}</span><span class="mt-0.5 block text-[9px] font-semibold opacity-90">${status[0]}</span></button>`;
+                }
+                return `<button type="button" onclick="openRoomModal('${escapeListHTML(unitId)}')" class="w-full rounded-2xl border border-gray-200 bg-white p-3 text-left shadow-2xs hover:border-violet-300 hover:shadow-sm transition">
+                    <div class="flex items-start justify-between gap-2"><div><div class="font-extrabold text-sm text-violet-800">${escapeListHTML(meta.shortCode)}</div><div class="mt-0.5 text-[11px] text-gray-500">${escapeListHTML(meta.wing)} · Quản lý theo trục</div></div><span class="shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold ${status[1]}">${status[0]}</span></div>
+                    ${task.note ? `<p class="mt-2 text-xs text-gray-700 line-clamp-2">${escapeListHTML(task.note)}</p>` : '<p class="mt-2 text-xs italic text-gray-400">Chưa có ghi chú cập nhật.</p>'}
+                    <div class="mt-2 text-[10px] text-gray-400">${task.updatedBy ? `Cập nhật bởi ${escapeListHTML(task.updatedBy)}` : 'Chưa có cập nhật'}${task.updatedAt ? ` · ${escapeListHTML(task.updatedAt)}` : ''}</div>
+                    ${task.completedAtDate ? `<div class="mt-1 text-[10px] font-semibold text-emerald-700">Hoàn thành ngày: ${formatProjectUpdateDate(task.completedAtDate)}</div>` : ''}
                 </button>`;
             };
             const groups = getActiveWings().map(wing => {
-                const items = visible.filter(item => item.meta.wing === wing).sort((a, b) => Number(a.meta.floor) - Number(b.meta.floor) || a.roomId.localeCompare(b.roomId, undefined, { numeric: true }));
+                const items = visible.filter(item => item.meta.wing === wing)
+                    .sort((a, b) => a.meta.axisNumber - b.meta.axisNumber);
                 if (!items.length) return '';
                 const done = items.filter(item => item.task.status === 'Done').length;
-                return `<section class="glass rounded-3xl p-4 sm:p-5 shadow-ios space-y-3 border-t-4 ${isFirstWing(wing) ? 'border-t-sky-500' : 'border-t-emerald-500'}"><div class="flex items-center justify-between gap-2"><div><h3 class="font-extrabold text-sm text-gray-900">${escapeListHTML(wing)}</h3><p class="text-[11px] text-gray-500">Chi tiết từng phòng trong các trục đã chọn · bấm phòng để cập nhật</p></div><span class="shrink-0 rounded-xl bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-700">${done}/${items.length} phòng hoàn thành</span></div><div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">${items.map(card).join('')}</div></section>`;
+                if (listMode) {
+                    return `<section class="glass rounded-3xl p-4 shadow-ios space-y-3"><div class="flex items-center justify-between"><h3 class="font-extrabold text-sm text-gray-900">${escapeListHTML(wing)}</h3><span class="text-xs font-bold text-emerald-700">${done}/${items.length} trục hoàn thành</span></div><div class="grid grid-cols-1 gap-2.5">${items.map(item => renderAxisCard(item)).join('')}</div></section>`;
+                }
+                const leftItems = items.filter(item => Number(item.meta.axisNumber) % 2 === 1);
+                const rightItems = items.filter(item => Number(item.meta.axisNumber) % 2 === 0);
+                const renderSide = (sideItems) => sideItems.map(item => renderAxisCard(item, true)).join('');
+                return `<section class="glass rounded-3xl p-4 sm:p-5 shadow-ios space-y-3 border-t-4 ${isFirstWing(wing) ? 'border-t-sky-500' : 'border-t-emerald-500'}">
+                    <div class="flex items-center justify-between gap-2"><div><h3 class="font-extrabold text-sm text-gray-900">${escapeListHTML(wing)}</h3><p class="text-[11px] text-gray-500">Sơ đồ trục công việc · phân dãy theo số trục lẻ / chẵn</p></div><span class="shrink-0 rounded-xl bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-700">${done}/${items.length} trục hoàn thành</span></div>
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-11 sm:items-stretch">
+                        <div class="space-y-1.5 sm:col-span-5"><div class="text-[10px] font-bold uppercase text-center text-gray-500">Dãy trái · Trục lẻ</div><div class="grid grid-cols-2 gap-1.5 sm:grid-cols-2">${renderSide(leftItems) || '<div class="col-span-full py-3 text-center text-[10px] text-gray-400">Chưa có trục lẻ</div>'}</div></div>
+                        <div class="flex h-1 items-center justify-center rounded-full bg-gray-200/80 sm:col-span-1 sm:h-auto sm:rounded-xl sm:py-4"><span class="hidden text-[9px] font-bold uppercase tracking-widest text-gray-500 [writing-mode:vertical-rl] rotate-180 sm:block">Hành lang</span><span class="text-[8px] font-bold uppercase tracking-widest text-gray-500 sm:hidden">Hành lang</span></div>
+                        <div class="space-y-1.5 sm:col-span-5"><div class="text-[10px] font-bold uppercase text-center text-gray-500">Dãy phải · Trục chẵn</div><div class="grid grid-cols-2 gap-1.5 sm:grid-cols-2">${renderSide(rightItems) || '<div class="col-span-full py-3 text-center text-[10px] text-gray-400">Chưa có trục chẵn</div>'}</div></div>
+                    </div>
+                </section>`;
             }).join('');
             const summary = calculateStats(proj.id);
             const pct = summary.totalTasks ? Math.round(summary.done * 100 / summary.totalTasks) : 0;
-            return `<div class="col-span-full space-y-4"><section class="glass rounded-2xl p-4 shadow-ios"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="font-extrabold text-base text-gray-900">Chi tiết phòng theo trục</h3><p class="mt-0.5 text-xs text-gray-500">${escapeListHTML(proj.name)} · ${visible.length}/${entries.length} phòng theo bộ lọc · mỗi phòng cập nhật riêng</p></div><span class="text-xs font-extrabold text-violet-700">${summary.done}/${summary.totalTasks} (${pct}%)</span></div><div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]"><div class="rounded-xl bg-emerald-50 px-3 py-2 text-emerald-800"><strong>${summary.done}</strong> hoàn thành</div><div class="rounded-xl bg-amber-50 px-3 py-2 text-amber-800"><strong>${summary.inProgress}</strong> đang làm / hoãn</div><div class="rounded-xl bg-red-50 px-3 py-2 text-red-800"><strong>${summary.issue}</strong> sự cố</div><div class="rounded-xl bg-gray-100 px-3 py-2 text-gray-700"><strong>${summary.pending}</strong> chưa làm</div></div></section>${groups || '<div class="glass rounded-2xl p-8 text-center text-sm text-gray-500">Không có phòng thuộc trục khớp bộ lọc.</div>'}</div>`;
+            const displayTitle = listMode ? 'Danh sách trục công việc' : 'Sơ đồ trục công việc';
+            return `<div class="col-span-full space-y-4"><section class="glass rounded-2xl p-4 shadow-ios"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="font-extrabold text-base text-gray-900">${displayTitle}</h3><p class="mt-0.5 text-xs text-gray-500">${escapeListHTML(proj.name)} · ${visible.length}/${units.length} trục theo bộ lọc${listMode ? '' : ' · dãy trái trục lẻ, dãy phải trục chẵn'}</p></div><span class="text-xs font-extrabold text-violet-700">${summary.done}/${summary.totalTasks} (${pct}%)</span></div><div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]"><div class="rounded-xl bg-emerald-50 px-3 py-2 text-emerald-800"><strong>${summary.done}</strong> hoàn thành</div><div class="rounded-xl bg-amber-50 px-3 py-2 text-amber-800"><strong>${summary.inProgress}</strong> đang làm / hoãn</div><div class="rounded-xl bg-red-50 px-3 py-2 text-red-800"><strong>${summary.issue}</strong> sự cố</div><div class="rounded-xl bg-gray-100 px-3 py-2 text-gray-700"><strong>${summary.pending}</strong> chưa làm</div></div></section>${groups || '<div class="glass rounded-2xl p-8 text-center text-sm text-gray-500">Không có trục khớp bộ lọc.</div>'}</div>`;
         }
 
         function renderProjectTaskList(proj) {
@@ -4497,7 +4931,7 @@
                 return;
             }
 
-            const isRailingProject = false;
+            const isRailingProject = proj.targetType === 'RAILING';
             const isAxisProject = proj.targetType === 'AXIS';
             const isNonRoomProject = isRailingProject || isAxisProject;
             document.getElementById('roomLayoutModeToggle').classList.toggle('hidden', isNonRoomProject || state.projectViewMode === 'LIST');
@@ -4701,12 +5135,15 @@
             state.customSelectedUnits.clear();
 
             const btnRoom = document.getElementById('btnTypeRoom');
+            const btnRailing = document.getElementById('btnTypeRailing');
             const btnAxis = document.getElementById('btnTypeAxis');
+            const railingBar = document.getElementById('railingCategoryQuickBar');
             const base = 'py-2.5 px-2 rounded-xl font-bold text-[10px] sm:text-xs flex items-center justify-center gap-1.5 transition';
             btnRoom.className = `${base} ${type === 'ROOM' ? 'bg-white text-blue-600 shadow-xs' : 'text-gray-600 hover:text-gray-900'}`;
+            btnRailing.className = `${base} ${type === 'RAILING' ? 'bg-white text-teal-700 shadow-xs' : 'text-gray-600 hover:text-gray-900'}`;
             if (btnAxis) btnAxis.className = `${base} ${type === 'AXIS' ? 'bg-white text-violet-700 shadow-xs' : 'text-gray-600 hover:text-gray-900'}`;
 
-            const isRailing = false;
+            const isRailing = type === 'RAILING';
             railingBar.classList.toggle('hidden', !isRailing);
             railingBar.classList.toggle('flex', isRailing);
             if (isRailing) ALL_RAILINGS.forEach(r => state.customSelectedUnits.add(r.id));
@@ -4717,7 +5154,7 @@
 
         function renderInteractivePickerMap() {
             const container = document.getElementById('interactivePickerMap');
-            const isRailing = false;
+            const isRailing = state.projectFormTargetType === 'RAILING';
             const isAxis = state.projectFormTargetType === 'AXIS';
             container.classList.toggle('hidden', isAxis);
             if (isAxis) {
@@ -4785,7 +5222,7 @@
         function updateCustomSelectionCounter() {
             const badge = document.getElementById('customSelectedCountBadge');
             if (badge) {
-                const unitLabel = state.projectFormTargetType === 'AXIS' ? 'trục' : 'phòng');
+                const unitLabel = state.projectFormTargetType === 'RAILING' ? 'đoạn lan can' : (state.projectFormTargetType === 'AXIS' ? 'trục' : 'phòng');
                 badge.textContent = `Đã chọn: ${state.customSelectedUnits.size} ${unitLabel}`;
             }
         }
@@ -4797,6 +5234,7 @@
         }
 
         function selectAllPickerUnits() {
+            if (state.projectFormTargetType === 'RAILING') ALL_RAILINGS.forEach(r => state.customSelectedUnits.add(r.id));
             else if (state.projectFormTargetType === 'AXIS') ALL_AXES.forEach(axis => state.customSelectedUnits.add(axis.id));
             else ALL_ROOMS.forEach(r => state.customSelectedUnits.add(r.id));
             renderInteractivePickerMap();
@@ -4819,7 +5257,9 @@
         }
 
         function toggleSelectEntireWing(wing) {
-            const list = (state.projectFormTargetType === 'AXIS'
+            const list = state.projectFormTargetType === 'RAILING'
+                ? ALL_RAILINGS.filter(r => r.wing === wing).map(r => r.id)
+                : (state.projectFormTargetType === 'AXIS'
                     ? ALL_AXES.filter(axis => axis.wing === wing).map(axis => axis.id)
                     : ALL_ROOMS.filter(r => r.wing === wing).map(r => r.id));
             const allSelected = list.every(id => state.customSelectedUnits.has(id));
@@ -4900,7 +5340,9 @@
         }
 
         function toggleSelectWingFloor(wing, floor) {
-            const list = (REAL_HOTEL_DATA[wing]?.[floor] || []);
+            const list = state.projectFormTargetType === 'RAILING'
+                ? ALL_RAILINGS.filter(r => r.wing === wing && r.floor === floor).map(r => r.id)
+                : (REAL_HOTEL_DATA[wing]?.[floor] || []);
             const allSelected = list.every(id => state.customSelectedUnits.has(id));
             list.forEach(id => {
                 if (allSelected) state.customSelectedUnits.delete(id);
@@ -4909,6 +5351,15 @@
             renderInteractivePickerMap();
         }
 
+        function toggleSelectRailingCategory(category) {
+            const list = ALL_RAILINGS.filter(r => r.category === category).map(r => r.id);
+            const allSelected = list.every(id => state.customSelectedUnits.has(id));
+            list.forEach(id => {
+                if (allSelected) state.customSelectedUnits.delete(id);
+                else state.customSelectedUnits.add(id);
+            });
+            renderInteractivePickerMap();
+        }
 
         function excelText(value) {
             return value === null || value === undefined ? '' : String(value).trim();
@@ -4928,10 +5379,10 @@
         function findExcelUnitId(value) {
             const candidate = normalizeExcelUnitId(value);
             if (!candidate) return '';
-            const allUnits = [...ALL_ROOMS, ...ALL_AXES];
+            const allUnits = [...ALL_ROOMS, ...ALL_RAILINGS, ...ALL_AXES];
             const exact = allUnits.find(u => String(u.id).toLowerCase() === candidate.toLowerCase());
             if (exact) return exact.id;
-            const withoutPrefix = candidate.replace(/^(phòng|phong|room|unit|mã phòng|ma phong|mã hạng mục|ma hang muc|mã trục|ma truc|trục|truc)\s*[:#-]?\s*/i, '').trim();
+            const withoutPrefix = candidate.replace(/^(phòng|phong|room|unit|mã phòng|ma phong|mã hạng mục|ma hang muc|mã lan can|ma lan can|lan can|mã trục|ma truc|trục|truc)\s*[:#-]?\s*/i, '').trim();
             const prefixed = allUnits.find(u => String(u.id).toLowerCase() === withoutPrefix.toLowerCase());
             return prefixed ? prefixed.id : '';
         }
@@ -4993,7 +5444,7 @@
                 const firstRawRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '', raw: false });
                 if (!rows.length) throw new Error('File không có dữ liệu.');
 
-                const unitAliases = ['maphong', 'phong', 'room', 'roomid', 'unit', 'unitid', 'mabangmuc', 'mahangmuc', 'id', 'segment', 'segmentid', 'matruc', 'truc', 'axis', 'axisid'];
+                const unitAliases = ['maphong', 'phong', 'room', 'roomid', 'unit', 'unitid', 'mabangmuc', 'mahangmuc', 'id', 'malancan', 'lancan', 'segment', 'segmentid', 'matruc', 'truc', 'axis', 'axisid'];
                 const nameAliases = ['tenduan', 'duan', 'project', 'projectname', 'name'];
                 const deadlineAliases = ['hanhoanthanh', 'deadline', 'due', 'date', 'ngayhoanthanh'];
                 const priorityAliases = ['douutien', 'priority', 'uutien'];
@@ -5025,7 +5476,7 @@
                     detectedDesc ||= excelText(getExcelRowValue(row, descAliases));
                 });
 
-                if (!validIds.size) throw new Error('Không tìm thấy mã phòng hoặc mã trục hợp lệ trong file.');
+                if (!validIds.size) throw new Error('Không tìm thấy mã phòng, mã trục hoặc mã lan can hợp lệ trong file.');
                 projectExcelImport = { fileName: file.name, validIds: Array.from(validIds), invalidRows, totalRows: rows.length };
                 if (detectedName) document.getElementById('newProjName').value = detectedName;
                 if (detectedDeadline) document.getElementById('newProjDeadline').value = detectedDeadline;
@@ -5092,7 +5543,7 @@
             document.getElementById('newProjDesc').value = proj.description || '';
             clearProjectExcelImport();
 
-            setProjectFormTargetType(proj.targetType === 'AXIS' ? 'AXIS' : 'ROOM');
+            setProjectFormTargetType(proj.targetType === 'RAILING' ? 'RAILING' : (proj.targetType === 'AXIS' ? 'AXIS' : 'ROOM'));
             state.customSelectedUnits = new Set(proj.targetRooms || []);
             renderInteractivePickerMap();
 
@@ -5114,7 +5565,7 @@
             const targetRooms = Array.from(state.customSelectedUnits);
 
             if (targetRooms.length === 0) {
-                showToast('Vui lòng chọn ít nhất 1 trục, phòng!', 'error');
+                showToast('Vui lòng chọn ít nhất 1 trục, phòng hoặc đoạn lan can!', 'error');
                 return;
             }
 
@@ -5241,12 +5692,7 @@
             if (member && member.wingScope !== 'ALL' && member.wingScope !== meta.wing) { showToast(`Tài khoản chỉ được thao tác tại ${member.wingScope}.`, 'error'); return; }
 
             const key = `${proj.id}_${unitId}`;
-            let task = state.tasks[key];
-            if (!task && proj.targetType === 'AXIS') {
-                const axis = Object.values(AXIS_META_MAP).find(item => item.roomIds?.includes(String(unitId)) && (proj.targetRooms || []).includes(item.id));
-                if (axis) task = state.tasks[`${proj.id}_${axis.id}`];
-            }
-            task = task || { projectId: proj.id, roomId: unitId, status: 'Pending', note: '', updatedBy: '', updatedAt: '' };
+            const task = state.tasks[key] || { projectId: proj.id, roomId: unitId, status: 'Pending', note: '', updatedBy: '', updatedAt: '' };
 
             state.editingRoomId = unitId;
             state.editingTempStatus = task.status;
@@ -5778,7 +6224,9 @@
             list.innerHTML = state.projects.map(p => {
                 const st = calculateStats(p.id);
                 const pct = st.totalTasks ? Math.round((st.done / st.totalTasks) * 100) : 0;
-                const badge = p.targetType === 'AXIS'
+                const badge = p.targetType === 'RAILING'
+                    ? `<span class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 text-[10px] font-bold">Lan Can</span>`
+                    : (p.targetType === 'AXIS'
                         ? `<span class="px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 text-[10px] font-bold">Theo trục</span>`
                         : `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">Phòng</span>`);
                 return `
@@ -5948,7 +6396,7 @@
         async function renderProjectLayoutToPDF(proj, pdf) {
             if (!proj) return;
             if (proj.targetType === 'AXIS') return renderAxisProjectToPDF(proj, pdf);
-            const isRailing = false;
+            const isRailing = proj.targetType === 'RAILING';
             if (isRailing) return renderRailingLayoutFromDOM(proj, pdf);
             const targetSet = new Set(proj.targetRooms || []);
             const pStats = calculateStats(proj.id);
@@ -6409,7 +6857,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
 .railing-layout-shell { width: 100% !important; min-width: 0 !important; overflow: visible !important; }
 .railing-layout-canvas { width: 100% !important; min-width: 0 !important; }
 </style></head><body>${pages.join('')}
-    <!-- PROPERTY STRUCTURE CONFIG MODAL (ROOMS, FLOORS & WINGS) -->
+    <!-- PROPERTY STRUCTURE CONFIG MODAL (ROOMS, FLOORS, WINGS & RAILINGS) -->
     <div id="propertyConfigModal" class="fixed inset-0 z-[115] bg-slate-900/55 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closePropertyConfigModal()">
         <div class="w-full max-w-3xl max-h-[92vh] rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
             <div class="px-5 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-between shrink-0">
@@ -6419,7 +6867,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                     </div>
                     <div>
                         <div class="flex items-center gap-2">
-                            <h3 class="text-sm sm:text-base font-extrabold leading-tight">Cấu Hình Số Phòng & Tầng</h3>
+                            <h3 class="text-sm sm:text-base font-extrabold leading-tight">Cấu Hình Số Phòng, Tầng & Lan Can</h3>
                         </div>
                         <p class="text-[11px] text-blue-100 mt-0.5">Khai báo hoặc tinh chỉnh kiến trúc của công trình</p>
                     </div>
@@ -6462,6 +6910,34 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 <div class="space-y-2">
                     <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">2. Tinh chỉnh số phòng chi tiết từng tầng</span>
                     <div id="propCfgFloorsEditor" class="space-y-3"></div>
+                </div>
+
+                <!-- Railing Configuration -->
+                <div class="rounded-2xl bg-amber-50/50 border border-amber-200/80 p-3.5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-amber-800">3. Cấu hình hệ thống Lan Can</span>
+                        <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+                            <input type="checkbox" id="propCfgRailingEnabled" checked class="rounded text-blue-600 w-4 h-4">
+                            <span>Bật hạng mục Lan Can</span>
+                        </label>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                            <span class="text-[11px] font-bold text-slate-600">Chọn các tầng có lan can:</span>
+                            <div class="flex items-center gap-1.5 text-[11px]">
+                                <button type="button" onclick="selectPropCfgRailingFloorsPreset('all')" class="px-2 py-0.5 rounded-lg bg-white border border-amber-300 text-amber-800 font-bold hover:bg-amber-100 cursor-pointer">Tất cả tầng</button>
+                                <button type="button" onclick="selectPropCfgRailingFloorsPreset('from2')" class="px-2 py-0.5 rounded-lg bg-white border border-amber-300 text-amber-800 font-bold hover:bg-amber-100 cursor-pointer">Từ tầng 2+</button>
+                                <button type="button" onclick="selectPropCfgRailingFloorsPreset('none')" class="px-2 py-0.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-bold hover:bg-slate-100 cursor-pointer">Bỏ chọn</button>
+                            </div>
+                        </div>
+                        <div id="propCfgRailingFloorsWrap" class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto pr-0.5"></div>
+                    </div>
+                    <div class="flex flex-wrap gap-3 pt-1 border-t border-amber-200/60 text-xs font-semibold text-slate-700">
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="propCfgRailBalcony" checked class="rounded text-blue-600"> Ban công sau phòng</label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="propCfgRailEntrance" checked class="rounded text-blue-600"> Cửa chính / Lối vào</label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="propCfgRailCorridor" checked class="rounded text-blue-600"> Hành lang giữa phòng</label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="propCfgRailStairs" checked class="rounded text-blue-600"> Cầu thang đầu/giữa/cuối</label>
+                    </div>
                 </div>
             </div>
 
@@ -6564,7 +7040,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 const pct = st.totalTasks ? Math.round((st.done / st.totalTasks) * 100) : 0;
                 summaryRows.push([
                     proj.name,
-                    proj.targetType === 'AXIS' ? 'Quản lý theo Trục' : 'Phòng Khách',
+                    proj.targetType === 'RAILING' ? 'Bảo trì Lan Can' : (proj.targetType === 'AXIS' ? 'Quản lý theo Trục' : 'Phòng Khách'),
                     formatProjectUpdateDate(proj.updateDate, proj.updatedAtTs),
                     st.totalTasks, st.done, st.inProgress, st.issue, st.pending, `${pct}%`
                 ]);
@@ -6684,7 +7160,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
         // 9. SEED SAMPLE DATA & FIRESTORE REALTIME SYNC
         // ---------------------------------------------------------------------
         async function seedInitialFirestoreData(showNotification = false) {
-            if (showNotification && !confirm('Bạn có chắc muốn nạp thêm 2 dự án mẫu phòng? Dữ liệu dự án hiện có trên Firestore sẽ được giữ nguyên, chỉ bổ sung/cập nhật 2 dự án mẫu.')) {
+            if (showNotification && !confirm('Bạn có chắc muốn nạp thêm 2 dự án mẫu (Khóa từ & Sơn lan can)? Dữ liệu dự án hiện có trên Firestore sẽ được giữ nguyên, chỉ bổ sung/cập nhật 2 dự án mẫu.')) {
                 return;
             }
             const today = new Date();
@@ -6703,12 +7179,12 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 },
                 {
                     id: 'proj_railing_paint',
-                    name: 'Bảo trì phòng khách định kỳ',
-                    description: 'Kiểm tra và hoàn thiện phòng khách theo checklist.',
+                    name: 'Sơn bảo trì Hệ thống Lan Can (Tầng 2–4)',
+                    description: 'Vệ sinh, sơn chống rỉ các đoạn lan can hành lang, lối vào và ban công cuối phòng.',
                     deadline: nextWeek,
                     priority: 'Định kỳ',
-                    targetType: 'ROOM',
-                    targetRooms: ALL_ROOMS.map(r => r.id),
+                    targetType: 'RAILING',
+                    targetRooms: ALL_RAILINGS.map(r => r.id),
                     createdAt: 'Hôm nay'
                 }
             ];
@@ -6757,7 +7233,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
 
             updateAdminDashboard();
             renderStaffView();
-            if (showNotification) showToast('Đã nạp dự án mẫu phòng!');
+            if (showNotification) showToast('Đã nạp dự án mẫu Phòng & Lan can!');
         }
 
         async function loadAdminCredentials() {
@@ -7616,7 +8092,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             }
 
             if (!html) {
-                html = `<div class="py-8 text-center text-xs font-semibold text-slate-400">Không tìm thấy phòng, trục hoặc dự án nào khớp "${escapeListHTML(keyword)}".</div>`;
+                html = `<div class="py-8 text-center text-xs font-semibold text-slate-400">Không tìm thấy phòng, trục, lan can hoặc dự án nào khớp "${escapeListHTML(keyword)}".</div>`;
             }
             box.innerHTML = html;
         }
@@ -7656,6 +8132,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             clearCustomSelectedRooms,
             toggleSelectEntireWing,
             toggleSelectWingFloor,
+            toggleSelectRailingCategory,
             onStaffProjectChange,
             onStaffMemberChange,
             setStaffWingFilter,
@@ -7663,8 +8140,20 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             setStaffStatusFilter,
             setRoomLayoutMode,
             toggleRoomLayoutArrangeMode,
+            toggleRailingRoomSwapMode,
+            applyOceanT2StandardToAllAreas,
+            mirrorGardenWingAreaLayout,
+            resetRailingRoomPositions,
+            syncGardenWingMirroredRoomLayout,
+            syncAllWingsRoomLayout,
             resetRoomLayoutOrder,
             setProjectViewMode,
+            toggleRailingLayoutEditor,
+            setRailingEditorTool,
+            toggleRailingEditorOption,
+            promptRelinkSelectedRailingSegment,
+            deleteSelectedRailingSegment,
+            closeRailingLayoutEditor,
             openRoomModal,
             closeRoomModal,
             selectModalStatus,
@@ -7709,6 +8198,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             updatePropCfgRowCount,
             restoreFuramaDefaultConfig,
             onPropCfgWingNameInput,
+            selectPropCfgRailingFloorsPreset,
             savePropertyConfigChanges
         });
 
@@ -7721,7 +8211,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
 
 
         // ---------------------------------------------------------------------
-        // PROPERTY STRUCTURE CONFIG MODAL (ROOMS, FLOORS & WINGS)
+        // PROPERTY STRUCTURE CONFIG MODAL (ROOMS, FLOORS, WINGS & RAILINGS)
         // ---------------------------------------------------------------------
         let editingPropertyDraft = null;
 
@@ -7760,6 +8250,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             const wingCountInp = document.getElementById('propCfgWingCount');
             const floorCountInp = document.getElementById('propCfgFloorCount');
             const rpfInp = document.getElementById('propCfgRoomsPerFloor');
+            const railEn = document.getElementById('propCfgRailingEnabled');
 
             const floors = getActiveRoomFloors();
             const firstWing = editingPropertyDraft.wings[0];
@@ -7770,6 +8261,15 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             if (rpfInp) rpfInp.value = String(avgRpf);
             renderPropCfgWingNameInputs(editingPropertyDraft.wings.length, editingPropertyDraft.wings.map(w => w.name));
 
+            if (railEn) railEn.checked = editingPropertyDraft.railingEnabled !== false;
+            const cbBal = document.getElementById('propCfgRailBalcony');
+            const cbEnt = document.getElementById('propCfgRailEntrance');
+            const cbCor = document.getElementById('propCfgRailCorridor');
+            const cbStr = document.getElementById('propCfgRailStairs');
+            if (cbBal) cbBal.checked = editingPropertyDraft.railingIncludeBalcony !== false;
+            if (cbEnt) cbEnt.checked = editingPropertyDraft.railingIncludeEntrance !== false;
+            if (cbCor) cbCor.checked = editingPropertyDraft.railingIncludeCorridor !== false;
+            if (cbStr) cbStr.checked = editingPropertyDraft.railingIncludeStairs !== false;
 
             renderPropertyConfigEditorGrid();
             modal.classList.remove('hidden');
@@ -7823,17 +8323,37 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 wings.push({ name: wName, code: wCode, floors });
             }
 
+            const prevRailFloors = new Set(editingPropertyDraft?.railingFloors || []);
+            const nextRailFloors = [];
+            for (let f = 1; f <= floorCount; f++) {
+                if (prevRailFloors.size ? prevRailFloors.has(f) : f >= 2) nextRailFloors.push(f);
+            }
 
             editingPropertyDraft = {
                 wings,
+                railingEnabled: Boolean(document.getElementById('propCfgRailingEnabled')?.checked),
+                railingFloors: nextRailFloors,
+                railingIncludeBalcony: Boolean(document.getElementById('propCfgRailBalcony')?.checked),
+                railingIncludeEntrance: Boolean(document.getElementById('propCfgRailEntrance')?.checked),
+                railingIncludeCorridor: Boolean(document.getElementById('propCfgRailCorridor')?.checked),
+                railingIncludeStairs: Boolean(document.getElementById('propCfgRailStairs')?.checked)
             };
             renderPropertyConfigEditorGrid();
         }
 
+        function selectPropCfgRailingFloorsPreset(mode) {
+            document.querySelectorAll('.prop-cfg-rail-floor').forEach(cb => {
+                const fl = parseInt(cb.value, 10);
+                if (mode === 'all') cb.checked = true;
+                else if (mode === 'from2') cb.checked = fl >= 2;
+                else cb.checked = false;
+            });
+        }
 
         function renderPropertyConfigEditorGrid() {
             if (!editingPropertyDraft) return;
             const grid = document.getElementById('propCfgFloorsEditor');
+            const railFloorsWrap = document.getElementById('propCfgRailingFloorsWrap');
             const summaryBadge = document.getElementById('propCfgSummaryBadge');
 
             const floorSet = new Set();
@@ -7849,6 +8369,16 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 summaryBadge.textContent = `${editingPropertyDraft.wings.length} khu • ${floors.length} tầng • ${totalRooms} phòng`;
             }
 
+            if (railFloorsWrap) {
+                const railSet = new Set(editingPropertyDraft.railingFloors || []);
+                railFloorsWrap.innerHTML = floors.map(f => {
+                    const checked = railSet.has(f) ? 'checked' : '';
+                    return `<label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-gray-200 bg-white text-xs font-bold text-gray-700 cursor-pointer">
+                        <input type="checkbox" class="prop-cfg-rail-floor rounded text-blue-600" value="${f}" ${checked}>
+                        <span>T${f}</span>
+                    </label>`;
+                }).join('');
+            }
 
             const accents = [
                 'border-sky-200 bg-sky-50/40',
@@ -7901,6 +8431,11 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             document.getElementById('propCfgFloorCount').value = '4';
             document.getElementById('propCfgRoomsPerFloor').value = '26';
             renderPropCfgWingNameInputs(2, ['Ocean Wing', 'Garden Wing']);
+            document.getElementById('propCfgRailingEnabled').checked = true;
+            document.getElementById('propCfgRailBalcony').checked = true;
+            document.getElementById('propCfgRailEntrance').checked = true;
+            document.getElementById('propCfgRailCorridor').checked = true;
+            document.getElementById('propCfgRailStairs').checked = true;
             renderPropertyConfigEditorGrid();
             showToast('Đã nạp lại sơ đồ chuẩn Furama (198 phòng, 4 tầng). Bấm Lưu để áp dụng.');
         }
@@ -7927,31 +8462,34 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
                 }
             });
 
+            const selectedRailFloors = Array.from(document.querySelectorAll('.prop-cfg-rail-floor:checked'))
+                .map(cb => parseInt(cb.value, 10))
+                .filter(n => !isNaN(n))
+                .sort((a, b) => a - b);
 
             const finalCfg = normalizePropertyConfig({
                 wings: editingPropertyDraft.wings,
+                railingEnabled: Boolean(document.getElementById('propCfgRailingEnabled')?.checked),
+                railingFloors: selectedRailFloors,
+                railingIncludeBalcony: Boolean(document.getElementById('propCfgRailBalcony')?.checked),
+                railingIncludeEntrance: Boolean(document.getElementById('propCfgRailEntrance')?.checked),
+                railingIncludeCorridor: Boolean(document.getElementById('propCfgRailCorridor')?.checked),
+                railingIncludeStairs: Boolean(document.getElementById('propCfgRailStairs')?.checked),
                 updatedAt: Date.now()
             });
 
             try { localStorage.setItem(roLsKey('roomops_property_config_v1'), JSON.stringify(finalCfg)); } catch (e) {}
-            let cloudSaved = true;
             if (db) {
                 try {
-                    // Must match loadPropertyConfigFromFirestore(): keep one canonical document.
-                    await setDoc(roDoc('system_settings', 'property_config'), finalCfg, { merge: true });
+                    await setDoc(roDoc('site_settings', 'property_config'), finalCfg, { merge: true });
                 } catch (err) {
-                    cloudSaved = false;
                     console.warn('savePropertyConfigChanges Firestore notice:', err?.message || err);
                 }
             }
 
             applyPropertyConfig(finalCfg, { refreshUI: true });
             closePropertyConfigModal();
-            if (cloudSaved) {
-                showToast(`Đã lưu cấu hình ${ROOMOPS_PROPERTY_NAME}: ${ALL_ROOMS.length} phòng!`);
-            } else {
-                showToast('Đã lưu trên thiết bị, nhưng chưa đồng bộ cấu hình lên Firestore.', 'error');
-            }
+            showToast(`Đã lưu cấu hình ${ROOMOPS_PROPERTY_NAME}: ${ALL_ROOMS.length} phòng, ${ALL_RAILINGS.length} đoạn lan can!`);
         }
 
         window.addEventListener('resize', syncStickyHeaderOffset);
@@ -8087,7 +8625,7 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
         <div class="w-full max-w-lg rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div class="px-4 py-3.5 border-b border-slate-200 flex items-center gap-2.5 bg-slate-50">
                 <i data-lucide="search" class="w-4 h-4 text-blue-600 shrink-0"></i>
-                <input id="tmRoomOpsSearchInput" type="text" oninput="renderRoomOpsQuickSearch(this.value)" placeholder="Tìm nhanh số phòng (VD: 204, 315) hoặc tên dự án..." class="flex-1 bg-transparent text-sm font-semibold text-slate-900 focus:outline-none">
+                <input id="tmRoomOpsSearchInput" type="text" oninput="renderRoomOpsQuickSearch(this.value)" placeholder="Tìm nhanh số phòng (VD: 204, 315), lan can hoặc tên dự án..." class="flex-1 bg-transparent text-sm font-semibold text-slate-900 focus:outline-none">
                 <button type="button" onclick="closeRoomOpsQuickSearch()" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 flex items-center justify-center text-xs cursor-pointer">
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
