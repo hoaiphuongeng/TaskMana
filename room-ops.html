@@ -7934,17 +7934,24 @@ body { font-family: Inter, Arial, sans-serif; color: #1C1C1E; }
             });
 
             try { localStorage.setItem(roLsKey('roomops_property_config_v1'), JSON.stringify(finalCfg)); } catch (e) {}
+            let cloudSaved = true;
             if (db) {
                 try {
-                    await setDoc(roDoc('site_settings', 'property_config'), finalCfg, { merge: true });
+                    // Must match loadPropertyConfigFromFirestore(): keep one canonical document.
+                    await setDoc(roDoc('system_settings', 'property_config'), finalCfg, { merge: true });
                 } catch (err) {
+                    cloudSaved = false;
                     console.warn('savePropertyConfigChanges Firestore notice:', err?.message || err);
                 }
             }
 
             applyPropertyConfig(finalCfg, { refreshUI: true });
             closePropertyConfigModal();
-            showToast(`Đã lưu cấu hình ${ROOMOPS_PROPERTY_NAME}: ${ALL_ROOMS.length} phòng!`);
+            if (cloudSaved) {
+                showToast(`Đã lưu cấu hình ${ROOMOPS_PROPERTY_NAME}: ${ALL_ROOMS.length} phòng!`);
+            } else {
+                showToast('Đã lưu trên thiết bị, nhưng chưa đồng bộ cấu hình lên Firestore.', 'error');
+            }
         }
 
         window.addEventListener('resize', syncStickyHeaderOffset);
